@@ -7,7 +7,7 @@ import {
 } from "../authorization";
 import { ApiError } from "../errors";
 import { json, optionalString, readJson, requiredId, requiredString } from "../http";
-import type { AuthenticatedUser } from "../security";
+import { verifySecret, type AuthenticatedUser } from "../security";
 import { decryptSecret, encryptSecret } from "../secret-encryption";
 
 export async function handleWhatsAppAccountRoutes(
@@ -160,6 +160,9 @@ export async function handleWhatsAppWebhook(request: Request, env: WorkerEnv): P
     const challenge = url.searchParams.get("hub.challenge");
     if (mode !== "subscribe" || !token || !challenge) {
       throw new ApiError(403, "invalid_webhook_verification", "Solicitação de verificação inválida.");
+    }
+    if (env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && verifySecret(token, env.WHATSAPP_WEBHOOK_VERIFY_TOKEN)) {
+      return new Response(challenge, { status: 200, headers: { "content-type": "text/plain" } });
     }
     const account = await env.DB
       .prepare("SELECT verify_token FROM whatsapp_accounts WHERE verify_token = ? AND enabled = 1 LIMIT 1")

@@ -13,6 +13,8 @@
 3. Na VPS, adicione o App Secret da Meta como `WHATSAPP_APP_SECRET` no arquivo protegido `/opt/atendimento-staging/.dev.vars`. Mantenha o valor de `DATA_ENCRYPTION_KEY` para preservar o acesso aos tokens já salvos. A partir de `/opt/atendimento-staging`, execute `docker compose restart app` para recarregar os valores.
 4. No painel da Meta, configure a URL abaixo e use o mesmo token de verificação informado em **Canais**. Assine o evento `messages` para a conta de teste. Envie a primeira mensagem pelo painel da Meta e responda pelo celular. Confirme a chegada em **Conversas** e responda por lá para conferir a entrega no celular. [Rota do webhook](https://atendimento.irtechoficial.com.br/api/webhooks/whatsapp)
 
+Para verificar a URL na Meta antes de ativar um canal, adicione `WHATSAPP_WEBHOOK_VERIFY_TOKEN` ao `.dev.vars` da VPS e reinicie o contêiner. Use esse token no campo de verificação da Meta. A validação da URL funciona assim que o token é configurado. Para receber mensagens, o Worker também precisa do `WHATSAPP_APP_SECRET` e de um canal configurado para o número.
+
 ## Como a VPS está organizada
 
 A VPS usa Docker para executar o build da interface e o Worker em modo local. O D1 de teste persiste em `/data`, montado no volume `atendimento-staging_data`. A aplicação escuta na porta `8787` do contêiner e em `127.0.0.1:18787` na VPS. O Caddy existente termina HTTPS e encaminha o tráfego pela rede `atendimento_staging_edge`.

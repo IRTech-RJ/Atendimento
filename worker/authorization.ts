@@ -8,6 +8,7 @@ export interface WorkerEnv {
   BOOTSTRAP_ADMIN_KEY?: string;
   DATA_ENCRYPTION_KEY?: string;
   WHATSAPP_APP_SECRET?: string;
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN?: string;
   WHATSAPP_DATA_ENCRYPTION_KEY?: string;
   WHATSAPP_GRAPH_VERSION?: string;
 }

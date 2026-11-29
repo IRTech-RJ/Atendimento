@@ -70,6 +70,8 @@ recursos da própria empresa; `platform_admin` pode administrá-los em qualquer 
   conexão de canal e dura 15 dias. Após o vencimento, leituras continuam disponíveis, mas as
   operações de escrita e novas mensagens são bloqueadas.
 - Configure `WHATSAPP_APP_SECRET` em `.dev.vars` para validar assinaturas dos webhooks.
+- O segredo opcional `WHATSAPP_WEBHOOK_VERIFY_TOKEN` permite verificar a URL no painel da Meta
+  antes de ativar um canal. Envie o mesmo token no campo de verificação da Meta.
 - Configure `DATA_ENCRYPTION_KEY` com uma chave aleatória e estável para criptografar credenciais
   dos canais no D1. O nome legado `WHATSAPP_DATA_ENCRYPTION_KEY` também é aceito; não altere o valor
   após cadastrar uma conta.
