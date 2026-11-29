@@ -15,6 +15,12 @@
 
 Para verificar a URL na Meta antes de ativar um canal, adicione `WHATSAPP_WEBHOOK_VERIFY_TOKEN` ao `.dev.vars` da VPS e reinicie o contêiner. Use esse token no campo de verificação da Meta. A validação da URL funciona assim que o token é configurado. Para receber mensagens, o Worker também precisa do `WHATSAPP_APP_SECRET` e de um canal configurado para o número.
 
+## Política de Privacidade do piloto IRTECH
+
+Use a página pública do Atendimento no campo **URL da Política de Privacidade** do app na Meta. A página também fica acessível pela tela de login. [Política de Privacidade](https://atendimento.irtechoficial.com.br/privacidade/)
+
+O prazo definido para os contatos e conversas do piloto é de 10 dias após a última interação de atendimento. O aplicativo ainda não automatiza a exclusão ao fim do prazo. Antes de receber conversas reais no piloto, defina quem fará a exclusão e valide o procedimento no banco de teste.
+
 ## Como a VPS está organizada
 
 A VPS usa Docker para executar o build da interface e o Worker em modo local. O D1 de teste persiste em `/data`, montado no volume `atendimento-staging_data`. A aplicação escuta na porta `8787` do contêiner e em `127.0.0.1:18787` na VPS. O Caddy existente termina HTTPS e encaminha o tráfego pela rede `atendimento_staging_edge`.

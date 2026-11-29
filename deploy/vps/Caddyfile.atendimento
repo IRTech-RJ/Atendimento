@@ -1,6 +1,6 @@
 atendimento.irtechoficial.com.br {
 	encode zstd gzip
-	@application path / /assets/* /api/*
+	@application path / /assets/* /api/* /privacidade /privacidade/
 	handle @application {
 		reverse_proxy atendimento-staging:8787
 	}

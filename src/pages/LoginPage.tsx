@@ -307,7 +307,7 @@ export function LoginPage({ onLogin, onBootstrap, onEnterDemo, startupError }: L
             )}
           </div>
           <p className="mt-5 text-center text-xs text-slate-400">
-            IR Tech Atendimento · Acesso protegido · {new Date().getFullYear()}
+            IR Tech Atendimento · <a href="/privacidade/" className="underline underline-offset-2 hover:text-slate-600">Política de Privacidade</a>
           </p>
         </div>
       </section>
