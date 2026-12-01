@@ -11,6 +11,7 @@ export interface WorkerEnv {
   WHATSAPP_WEBHOOK_VERIFY_TOKEN?: string;
   WHATSAPP_DATA_ENCRYPTION_KEY?: string;
   WHATSAPP_GRAPH_VERSION?: string;
+  WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID?: string;
 }
 
 export async function requirePlatformAdmin(user: AuthenticatedUser): Promise<void> {

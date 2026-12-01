@@ -3,4 +3,6 @@ BOOTSTRAP_ADMIN_KEY=substitua-por-uma-chave-local-aleatoria
 WHATSAPP_APP_SECRET=substitua-pelo-app-secret-da-meta
 # Permite validar o webhook na Meta antes de conectar um canal.
 # WHATSAPP_WEBHOOK_VERIFY_TOKEN=substitua-por-um-token-aleatorio
+# Habilita o menu da IRTECH somente no Phone Number ID escolhido.
+# WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID=substitua-pelo-phone-number-id-de-teste
 DATA_ENCRYPTION_KEY=substitua-pela-chave-aleatoria-de-criptografia

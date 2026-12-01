@@ -10,6 +10,19 @@ import { json, optionalString, readJson, requiredId, requiredString } from "../h
 import { verifySecret, type AuthenticatedUser } from "../security";
 import { decryptSecret, encryptSecret } from "../secret-encryption";
 
+const irtechGreeting = "Olá, bem-vindo à IRTECH! Como podemos ajudar?";
+const irtechMenuOptions = [
+  { id: "irtech_digitalprice", title: "1 - Digitalprice" },
+  { id: "irtech_infraestrutura_ti", title: "2 - Infraestrutura e TI" },
+  { id: "irtech_cftv", title: "3 - CFTV" },
+  { id: "irtech_atendente", title: "4 - Falar com atendente" },
+];
+
+type WhatsAppAccount = {
+  phone_number_id: string;
+  access_token_encrypted: string;
+};
+
 export async function handleWhatsAppAccountRoutes(
   request: Request,
   env: WorkerEnv,
@@ -234,12 +247,15 @@ async function processWhatsAppWebhook(env: WorkerEnv, body: Record<string, unkno
 
       const account = await env.DB
         .prepare(
-          `SELECT tenant_id, default_department_id
-           FROM whatsapp_accounts
-           WHERE phone_number_id = ? AND enabled = 1 LIMIT 1`,
+          `SELECT wa.tenant_id, wa.default_department_id, wa.phone_number_id,
+                  wa.access_token_encrypted,
+                  CASE WHEN c.status = 'active' AND c.deleted_at IS NULL THEN c.slug END AS active_company_slug
+           FROM whatsapp_accounts wa
+           JOIN companies c ON c.id = wa.tenant_id
+           WHERE wa.phone_number_id = ? AND wa.enabled = 1 LIMIT 1`,
         )
         .bind(phoneNumberId)
-        .first<{ tenant_id: string; default_department_id: string }>();
+        .first<WhatsAppAccount & { tenant_id: string; default_department_id: string; active_company_slug: string | null }>();
       if (!account) continue;
       if (await isCompanyTrialExpired(env.DB, account.tenant_id)) {
         console.warn("WhatsApp webhook ignored because the company trial has expired.");
@@ -261,9 +277,12 @@ async function processWhatsAppWebhook(env: WorkerEnv, body: Record<string, unkno
         }
       }
 
+      const menuAccount = account.active_company_slug === "irtech" && phoneNumberId === env.WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID
+        ? account
+        : null;
       const messages = Array.isArray(value.messages) ? value.messages as Array<Record<string, unknown>> : [];
       for (const message of messages) {
-        await receiveWhatsAppMessage(env, account.tenant_id, account.default_department_id, message);
+        await receiveWhatsAppMessage(env, account.tenant_id, account.default_department_id, message, menuAccount);
       }
     }
   }
@@ -274,22 +293,31 @@ async function receiveWhatsAppMessage(
   tenantId: string,
   departmentId: string,
   message: Record<string, unknown>,
+  menuAccount: WhatsAppAccount | null,
 ): Promise<void> {
   const externalId = typeof message.id === "string" ? message.id : "";
   if (!externalId) return;
   const duplicate = await env.DB
-    .prepare("SELECT id FROM messages WHERE tenant_id = ? AND provider_external_id = ? LIMIT 1")
-    .bind(tenantId, externalId)
+    .prepare("SELECT id FROM messages WHERE provider = 'whatsapp' AND provider_external_id = ? LIMIT 1")
+    .bind(externalId)
     .first<{ id: string }>();
   if (duplicate) return;
 
-  const waId = typeof message.from === "string" ? message.from : "";
+  const waId = typeof message.from === "string" ? message.from.replace(/\D/g, "") : "";
   if (!waId) return;
-  const phone = `+${waId.replace(/\D/g, "")}`;
+  const phone = `+${waId}`;
+  const interactive = message.interactive as { type?: string; list_reply?: { id?: string; title?: string } } | undefined;
+  const listReply = interactive?.type === "list_reply" ? interactive.list_reply : undefined;
+  const menuOption = irtechMenuOptions.find(option => option.id === listReply?.id);
   const textRecord = message.text as Record<string, unknown> | undefined;
-  const text = typeof textRecord?.body === "string"
-    ? textRecord.body
-    : "Mídia ou mensagem não suportada recebida pelo WhatsApp.";
+  let text = "Mídia ou mensagem não suportada recebida pelo WhatsApp.";
+  if (typeof textRecord?.body === "string") {
+    text = textRecord.body;
+  } else if (menuAccount && menuOption) {
+    text = `Opção escolhida · ${menuOption.title}`;
+  } else if (typeof listReply?.title === "string") {
+    text = listReply.title;
+  }
   const timestampSeconds = typeof message.timestamp === "string" ? Number(message.timestamp) : NaN;
   const timestampDate = Number.isFinite(timestampSeconds) ? new Date(timestampSeconds * 1000) : new Date();
   const timestamp = Number.isFinite(timestampDate.getTime()) ? timestampDate.toISOString() : new Date().toISOString();
@@ -302,47 +330,84 @@ async function receiveWhatsAppMessage(
     .bind(tenantId, phone)
     .first<{ id: string }>();
   if (!contact) {
-    const contactId = crypto.randomUUID();
-    await env.DB
-      .prepare("INSERT INTO contacts (id, tenant_id, name, phone, notes) VALUES (?, ?, ?, ?, '')")
-      .bind(contactId, tenantId, phone, phone)
-      .run();
-    contact = { id: contactId };
+    contact = await env.DB
+      .prepare(
+        `INSERT INTO contacts (id, tenant_id, name, phone, notes) VALUES (?, ?, ?, ?, '')
+         ON CONFLICT (tenant_id, phone) WHERE deleted_at IS NULL DO UPDATE SET phone = excluded.phone
+         RETURNING id`,
+      )
+      .bind(crypto.randomUUID(), tenantId, phone, phone)
+      .first<{ id: string }>();
+    if (!contact) throw new ApiError(500, "whatsapp_contact_missing", "Não foi possível registrar o contato.");
   }
 
-  let conversation = await env.DB
-    .prepare(
-      `SELECT id FROM conversations
-       WHERE tenant_id = ? AND contact_id = ? AND status IN ('open', 'pending') AND deleted_at IS NULL
-       ORDER BY updated_at DESC LIMIT 1`,
-    )
-    .bind(tenantId, contact.id)
-    .first<{ id: string }>();
-  if (!conversation) {
-    const conversationId = crypto.randomUUID();
-    await env.DB
+  const activeConversation = `SELECT id FROM conversations
+    WHERE tenant_id = ? AND contact_id = ? AND status IN ('open', 'pending') AND deleted_at IS NULL
+    ORDER BY updated_at DESC, id DESC LIMIT 1`;
+  const conversationId = crypto.randomUUID();
+  const inboundId = crypto.randomUUID();
+  // Keep the new conversation and its first message in the same transaction so a redelivery cannot send another menu.
+  const [opened, received] = await env.DB.batch([
+    env.DB
       .prepare(
         `INSERT INTO conversations
          (id, tenant_id, contact_id, department_id, subject)
-         VALUES (?, ?, ?, ?, ?)`,
+         SELECT ?, ?, ?, ?, ?
+         WHERE NOT EXISTS (${activeConversation})
+           AND NOT EXISTS (
+             SELECT 1 FROM messages WHERE provider = 'whatsapp' AND provider_external_id = ?
+           )`,
       )
-      .bind(conversationId, tenantId, contact.id, departmentId, `WhatsApp ${phone}`)
-      .run();
-    conversation = { id: conversationId };
+      .bind(conversationId, tenantId, contact.id, departmentId, `WhatsApp ${phone}`, tenantId, contact.id, externalId),
+    env.DB
+      .prepare(
+        `INSERT INTO messages
+         (id, tenant_id, conversation_id, sender_user_id, direction, body, created_at,
+          provider, provider_external_id, provider_status)
+         SELECT ?, ?, active.id, NULL, 'inbound', ?, ?, 'whatsapp', ?, 'received'
+         FROM (${activeConversation}) AS active WHERE 1
+         ON CONFLICT (provider, provider_external_id) WHERE provider_external_id IS NOT NULL DO NOTHING`,
+      )
+      .bind(inboundId, tenantId, text, timestamp, externalId, tenantId, contact.id),
+    env.DB
+      .prepare(
+        `UPDATE conversations SET status = 'open', updated_at = MAX(updated_at, ?)
+         WHERE tenant_id = ? AND id = (
+           SELECT conversation_id FROM messages WHERE tenant_id = ? AND id = ?
+         )`,
+      )
+      .bind(timestamp, tenantId, tenantId, inboundId),
+  ]);
+
+  if (!menuAccount || !opened.meta.changes || !received.meta.changes || interactive || Date.now() - timestampDate.getTime() >= 86_400_000) {
+    return;
+  }
+  let welcome: { id: string };
+  try {
+    welcome = await sendWhatsAppMessage(env, menuAccount, waId, {
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: irtechGreeting },
+        action: { button: "Ver opções", sections: [{ title: "Como podemos ajudar?", rows: irtechMenuOptions }] },
+      },
+    });
+  } catch {
+    console.warn("Não foi possível confirmar o envio do menu de boas-vindas do WhatsApp.");
+    return;
   }
 
   await env.DB
     .prepare(
       `INSERT INTO messages
-       (id, tenant_id, conversation_id, sender_user_id, direction, body, created_at,
-        provider, provider_external_id, provider_status)
-       VALUES (?, ?, ?, NULL, 'inbound', ?, ?, 'whatsapp', ?, 'received')`,
+       (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status)
+       VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted')`,
     )
-    .bind(crypto.randomUUID(), tenantId, conversation.id, text, timestamp, externalId)
-    .run();
-  await env.DB
-    .prepare("UPDATE conversations SET status = 'open', updated_at = ? WHERE tenant_id = ? AND id = ?")
-    .bind(timestamp, tenantId, conversation.id)
+    .bind(
+      crypto.randomUUID(), tenantId, conversationId,
+      [irtechGreeting, ...irtechMenuOptions.map(option => option.title)].join("\n"),
+      welcome.id,
+    )
     .run();
 }
 
@@ -360,9 +425,8 @@ export async function sendWhatsAppText(
        WHERE wa.tenant_id = ? AND wa.enabled = 1 LIMIT 1`,
     )
     .bind(tenantId)
-    .first<{ phone_number_id: string; access_token_encrypted: string }>();
+    .first<WhatsAppAccount>();
   if (!account) return null;
-  const accessToken = await decryptSecret(env, account.access_token_encrypted);
 
   const conversation = await env.DB
     .prepare(
@@ -374,7 +438,19 @@ export async function sendWhatsAppText(
     .first<{ phone: string }>();
   if (!conversation) throw new ApiError(404, "not_found", "Conversa não encontrada.");
 
-  const recipient = conversation.phone.replace(/\D/g, "");
+  return sendWhatsAppMessage(env, account, conversation.phone.replace(/\D/g, ""), {
+    type: "text",
+    text: { preview_url: false, body: text },
+  });
+}
+
+async function sendWhatsAppMessage(
+  env: WorkerEnv,
+  account: WhatsAppAccount,
+  recipient: string,
+  message: Record<string, unknown>,
+): Promise<{ id: string }> {
+  const accessToken = await decryptSecret(env, account.access_token_encrypted);
   const version = env.WHATSAPP_GRAPH_VERSION ?? "v22.0";
   let response: Response;
   try {
@@ -390,8 +466,7 @@ export async function sendWhatsAppText(
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: recipient,
-          type: "text",
-          text: { preview_url: false, body: text },
+          ...message,
         }),
         signal: AbortSignal.timeout(15_000),
       },

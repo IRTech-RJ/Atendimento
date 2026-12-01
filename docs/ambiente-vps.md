@@ -4,16 +4,22 @@
 
 - Em 25/11/2026, a versão `9e2b1e7` foi publicada. A interface, os arquivos estáticos, a API e o certificado HTTPS foram verificados. O administrador inicial já foi cadastrado. Entre no espaço `ir-tech` com uma conta administrativa. [Atendimento online](https://atendimento.irtechoficial.com.br/)
 - As sete migrações, a compilação e o teste de integração da API passaram. Em um banco local separado, um evento simulado do WhatsApp criou o contato e a conversa no setor configurado. Repetir o evento manteve uma só mensagem.
-- O próximo marco é receber um texto de um celular real em **Conversas** e enviar uma resposta pelo painel. A troca com um número real ainda está pendente.
+- Em 01/12/2026, uma resposta enviada pelo celular ao número de demonstração da Meta chegou a **Conversas**, no setor **Atendimento** do espaço `irtech`. A integração com o número comercial da IRTECH ainda está pendente.
 
 ## Teste com o número de demonstração da Meta
 
 1. No espaço `ir-tech`, crie ou selecione uma empresa de teste. Cadastre um setor de atendimento e um administrador da empresa. Abra o espaço da empresa usando o identificador dela no login.
 2. Em um app de teste da Meta, selecione o número de teste, adicione um celular autorizado como destinatário e gere um token de acesso. Na empresa, abra **Canais → Conectar Meta Cloud API**. Preencha o **Phone Number ID**, o token de acesso, o setor padrão e um token de verificação escolhido para o webhook. [Guia de teste da Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started/)
 3. Na VPS, adicione o App Secret da Meta como `WHATSAPP_APP_SECRET` no arquivo protegido `/opt/atendimento-staging/.dev.vars`. Mantenha o valor de `DATA_ENCRYPTION_KEY` para preservar o acesso aos tokens já salvos. A partir de `/opt/atendimento-staging`, execute `docker compose restart app` para recarregar os valores.
-4. No painel da Meta, configure a URL abaixo e use o mesmo token de verificação informado em **Canais**. Assine o evento `messages` para a conta de teste. Envie a primeira mensagem pelo painel da Meta e responda pelo celular. Confirme a chegada em **Conversas** e responda por lá para conferir a entrega no celular. [Rota do webhook](https://atendimento.irtechoficial.com.br/api/webhooks/whatsapp)
+4. No painel da Meta, configure a URL abaixo e use o mesmo token de verificação informado em **Canais**. Assine o campo `messages` no app e vincule o app à conta de teste da Meta com `POST /{WABA-ID}/subscribed_apps` usando o token do app de teste. Envie a primeira mensagem pelo painel da Meta e responda pelo celular. Confirme a chegada em **Conversas** e responda por lá para conferir a entrega no celular. [Rota do webhook](https://atendimento.irtechoficial.com.br/api/webhooks/whatsapp) [Como vincular o app à conta](https://www.postman.com/meta/whatsapp-business-platform/request/c1ai24q/subscribe-to-your-waba)
 
 Para verificar a URL na Meta antes de ativar um canal, adicione `WHATSAPP_WEBHOOK_VERIFY_TOKEN` ao `.dev.vars` da VPS e reinicie o contêiner. Use esse token no campo de verificação da Meta. A validação da URL funciona assim que o token é configurado. Para receber mensagens, o Worker também precisa do `WHATSAPP_APP_SECRET` e de um canal configurado para o número.
+
+## Menu de boas-vindas da IRTECH
+
+Defina `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID` no arquivo protegido `.dev.vars` da VPS com o identificador do número de teste e reinicie o app. O menu é enviado após a primeira mensagem de uma nova conversa do espaço `irtech`, no número indicado. A escolha entre **Digitalprice**, **Infraestrutura e TI**, **CFTV** e **Falar com atendente** aparece no histórico da conversa no setor padrão do canal.
+
+Para validar com o mesmo celular, marque a conversa de teste anterior como **Resolvida** em **Conversas** e envie um novo **Olá** para o número de teste. Abra **Ver opções** no WhatsApp, escolha um item e confira o registro no painel.
 
 ## Política de Privacidade do piloto IRTECH
 
