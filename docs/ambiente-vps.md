@@ -2,9 +2,28 @@
 
 ## Onde retomar
 
-- Em 25/11/2026, a versão `9e2b1e7` foi publicada. A interface, os arquivos estáticos, a API e o certificado HTTPS foram verificados. O administrador inicial já foi cadastrado. Entre no espaço `ir-tech` com uma conta administrativa. [Atendimento online](https://atendimento.irtechoficial.com.br/)
-- As sete migrações, a compilação e o teste de integração da API passaram. Em um banco local separado, um evento simulado do WhatsApp criou o contato e a conversa no setor configurado. Repetir o evento manteve uma só mensagem.
-- Em 01/12/2026, uma resposta enviada pelo celular ao número de demonstração da Meta chegou a **Conversas**, no setor **Atendimento** do espaço `irtech`. A integração com o número comercial da IRTECH ainda está pendente.
+Em 01/12/2026, a VPS estava executando a versão `b38d63c` da branch `master`. A interface e a API estão acessíveis via HTTPS. [Atendimento online](https://atendimento.irtechoficial.com.br/) [Verificação da API](https://atendimento.irtechoficial.com.br/api/health)
+
+- Use o espaço **`irtech`** com a conta de administrador da empresa para acessar **Canais** e **Conversas**. O espaço **`ir-tech`** é o da administração da plataforma. As credenciais devem ser solicitadas à IRTECH e mantidas fora do Git.
+- Em **Canais**, a conexão **WhatsApp teste Meta** vincula o número de demonstração do app **IRTECH Atendimento** ao setor **Atendimento**. A assinatura do campo `messages` e o vínculo do app com a conta de teste foram confirmados.
+- Foi validado o fluxo em que o celular responde ao número de teste, a mensagem aparece em **Conversas**, e a resposta enviada pelo painel chega ao WhatsApp. Em uma nova conversa, o menu de quatro opções chegou ao celular e o painel registrou **Opção escolhida · 2 - Infraestrutura e TI** no histórico. As quatro opções continuam no setor **Atendimento**.
+- A configuração do app na Meta foi salva com ícone, categoria e URL da Política de Privacidade. Na última consulta ao painel, a verificação da empresa constava como **Aprovado** e o envio para análise do app, como **Em análise**.
+
+### Próximos passos
+
+1. Consulte **Análise do app** na Meta e confira quais evidências ainda precisam ser enviadas. O teste com o celular validou o envio de mensagens pelo Atendimento e pode ser repetido para gravar a demonstração de envio. O painel também orienta a gravar separadamente a criação de um modelo de mensagem.
+2. Para conectar o número comercial e manter o WhatsApp Business no celular, complete o fluxo oficial de **Coexistência**. O painel do Atendimento ainda não implementa o cadastro incorporado. Todo o fluxo validado até aqui usou o número de demonstração da Meta. [Onboarding de usuários do WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/)
+3. Antes de receber conversas reais do piloto, defina e valide o procedimento de exclusão de contatos e conversas após os 10 dias descritos na política.
+
+### Histórico de commits
+
+| Commit | Entrega |
+| --- | --- |
+| [`9e2b1e7`](https://github.com/IRTech-RJ/Atendimento/commit/9e2b1e7) | Canais, período de teste e melhorias no painel de atendimento. |
+| [`2c99180`](https://github.com/IRTech-RJ/Atendimento/commit/2c99180) | Documentação inicial do ambiente de testes na VPS. |
+| [`e5f82be`](https://github.com/IRTech-RJ/Atendimento/commit/e5f82be) | Verificação do webhook antes de conectar um canal de WhatsApp. |
+| [`25c0acc`](https://github.com/IRTech-RJ/Atendimento/commit/25c0acc) | Política de Privacidade pública do piloto, com acesso pela tela de login. |
+| [`b38d63c`](https://github.com/IRTech-RJ/Atendimento/commit/b38d63c) | Menu interativo da IRTECH e registro da opção escolhida no histórico. |
 
 ## Teste com o número de demonstração da Meta
 
