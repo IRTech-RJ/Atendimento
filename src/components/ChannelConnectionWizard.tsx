@@ -93,6 +93,7 @@ export function ChannelConnectionWizard({
     }
 
     setSaving(true);
+    const accessToken = form.accessToken.trim();
     try {
       if (existingAccount) {
         await apiRequest(`${tenantPath}/whatsapp`, {
@@ -102,7 +103,7 @@ export function ChannelConnectionWizard({
             defaultDepartmentId: form.defaultDepartmentId,
             phoneNumberId: form.phoneNumberId.trim(),
             verifyToken: form.verifyToken.trim() || undefined,
-            accessToken: form.accessToken,
+            accessToken: accessToken || undefined,
           },
         });
       } else {
@@ -111,14 +112,16 @@ export function ChannelConnectionWizard({
           body: {
             displayName: form.displayName.trim(),
             phoneNumberId: form.phoneNumberId.trim(),
-            accessToken: form.accessToken,
+            accessToken,
             verifyToken: form.verifyToken.trim(),
             defaultDepartmentId: form.defaultDepartmentId,
             enabled: true,
           },
         });
       }
-      onSaved("Conexão salva. Configure ou confirme o webhook no painel da Meta.");
+      onSaved(existingAccount
+        ? (accessToken ? "Token de acesso da Meta atualizado." : "Conexão salva.")
+        : "Conexão salva. Configure ou confirme o webhook no painel da Meta.");
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Não foi possível salvar a conexão.");
@@ -235,7 +238,7 @@ export function ChannelConnectionWizard({
                   <div className="mt-5 flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                     <CircleCheck className="mt-0.5 size-5 shrink-0 text-emerald-700" />
                     <div className="text-sm text-emerald-950">
-                      <p className="font-medium">Canal já autenticado</p>
+                      <p className="font-medium">Canal configurado</p>
                       <p className="mt-1 text-emerald-800">
                         Phone Number ID: {whatsappAccount?.phone_number_id ?? ""}
                       </p>
@@ -269,36 +272,36 @@ export function ChannelConnectionWizard({
                           autoComplete="off"
                           className={inputClassName}
                         />
-                        {existingAccount && (
-                          <span className="mt-1 block text-xs font-normal text-slate-500">
-                            Opcional. Deixe em branco para manter o token atual.
-                          </span>
-                        )}
-                      </label>
-                      <label className="text-sm font-medium text-slate-700 sm:col-span-2">
-                        Access token da Meta
-                        <input
-                          type="password"
-                          value={form.accessToken}
-                          onChange={(event) => updateForm("accessToken", event.target.value)}
-                          maxLength={1000}
-                          autoComplete="new-password"
-                          className={inputClassName}
-                        />
-                        <span className="mt-1 block text-xs font-normal text-slate-500">
-                          {existingAccount ? "Opcional. Informe apenas para substituir o token atual." : "Use um token válido para a WhatsApp Cloud API."}
-                        </span>
                       </label>
                     </div>
-                    <a
-                      className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-teal-800 hover:text-teal-950"
-                      href="https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-4"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Requisitos de integração da Meta <ExternalLink className="size-4" />
-                    </a>
                   </>
+                )}
+                <label className="mt-5 block text-sm font-medium text-slate-700">
+                  {existingAccount ? "Novo token de acesso da Meta" : "Access token da Meta"}
+                  <input
+                    type="password"
+                    value={form.accessToken}
+                    onChange={(event) => updateForm("accessToken", event.target.value)}
+                    maxLength={1000}
+                    autoComplete="new-password"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    className={inputClassName}
+                    aria-describedby="meta-access-token-help"
+                  />
+                </label>
+                <p id="meta-access-token-help" className="mt-1 text-xs text-slate-500">
+                  {existingAccount ? "Preencha para trocar o token salvo ou deixe em branco para mantê-lo." : "Use um token válido para a WhatsApp Cloud API."}
+                </p>
+                {!existingAccount && (
+                  <a
+                    className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-teal-800 hover:text-teal-950"
+                    href="https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-4"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Requisitos de integração da Meta <ExternalLink className="size-4" />
+                  </a>
                 )}
               </div>
             )}

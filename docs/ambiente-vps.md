@@ -34,6 +34,10 @@ Em 01/12/2026, a VPS estava executando a versão `b38d63c` da branch `master`. A
 
 Para verificar a URL na Meta antes de ativar um canal, adicione `WHATSAPP_WEBHOOK_VERIFY_TOKEN` ao `.dev.vars` da VPS e reinicie o contêiner. Use esse token no campo de verificação da Meta. A validação da URL funciona assim que o token é configurado. Para receber mensagens, o Worker também precisa do `WHATSAPP_APP_SECRET` e de um canal configurado para o número.
 
+### Renovar o token de acesso da Meta
+
+O token temporário da tela **Etapa 1. Experimente** da Meta precisa ser renovado quando expira. No espaço `irtech`, abra **Canais → Meta Cloud API → Editar conexão → Continuar**, cole o token em **Novo token de acesso da Meta** e percorra **Continuar → Salvar alterações**. O painel guarda o novo token criptografado. Deixar o campo vazio preserva a credencial salva.
+
 ## Menu de boas-vindas da IRTECH
 
 Defina `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID` no arquivo protegido `.dev.vars` da VPS com o identificador do número de teste e reinicie o app. O menu é enviado após a primeira mensagem de uma nova conversa do espaço `irtech`, no número indicado. A escolha entre **Digitalprice**, **Infraestrutura e TI**, **CFTV** e **Falar com atendente** aparece no histórico da conversa no setor padrão do canal.
