@@ -77,7 +77,7 @@ export function WorkspaceSidebar({
           open ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "md:w-[80px] md:px-3" : "md:w-[264px]"}`}
       >
-        <div className={`flex items-center justify-between px-2 ${collapsed ? "md:flex-col md:justify-start md:gap-3" : ""}`}>
+        <div className={`flex shrink-0 items-center justify-between px-2 ${collapsed ? "md:flex-col md:justify-start md:gap-3" : ""}`}>
           <div className={collapsed ? "md:hidden" : ""}>
             <BrandMark />
           </div>
@@ -102,7 +102,7 @@ export function WorkspaceSidebar({
           </button>
         </div>
 
-        <div className={`mt-8 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 ${collapsed ? "md:hidden" : ""}`}>
+        <div className={`mt-8 shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3 ${collapsed ? "md:hidden" : ""}`}>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
             {mode === "admin" ? "Ambiente" : "Empresa"}
           </p>
@@ -114,7 +114,10 @@ export function WorkspaceSidebar({
           </div>
         </div>
 
-        <nav className="mt-8 flex-1 space-y-1" aria-label="Navegação principal">
+        <nav
+          className="-mx-1 mt-8 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin]"
+          aria-label="Navegação principal"
+        >
           <p className={`mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500 ${collapsed ? "md:hidden" : ""}`}>
             Workspace
           </p>
@@ -142,7 +145,7 @@ export function WorkspaceSidebar({
         </nav>
 
         {!collapsed && (
-          <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+          <div className="mt-3 shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-3 [@media(max-height:560px)]:hidden">
             <p className="text-xs font-medium text-slate-200">Soluções inteligentes</p>
             <p className="mt-1 text-[11px] text-slate-500">em tecnologia · IR Tech</p>
           </div>
@@ -151,7 +154,7 @@ export function WorkspaceSidebar({
           onClick={onLogout}
           title={collapsed ? (isDemo ? "Sair da demonstração" : "Sair") : undefined}
           aria-label={collapsed ? (isDemo ? "Sair da demonstração" : "Sair") : undefined}
-          className={`mt-3 flex items-center gap-3 rounded-lg py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/[0.06] hover:text-white ${
+          className={`mt-3 flex shrink-0 items-center gap-3 rounded-lg py-2.5 text-sm font-medium text-slate-400 transition hover:bg-white/[0.06] hover:text-white ${
             collapsed ? "md:justify-center md:px-2" : "px-3"
           }`}
         >
