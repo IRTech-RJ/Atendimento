@@ -1,10 +1,27 @@
 import { ApiError } from "./errors";
-import { json, optionalBoolean, readJson, requiredId, requiredString } from "./http";
+import { json, optionalBoolean, optionalString, readJson, requiredId, requiredString } from "./http";
 
-export interface WhatsAppMenuOption {
-  id: string;
-  title: string;
-  departmentId: string;
+// Options saved before `target` existed route to a department.
+export type WhatsAppMenuOption =
+  | { id: string; title: string; target?: "department"; departmentId: string }
+  | { id: string; title: string; target: "whatsapp"; whatsappPhone: string; whatsappMessage: string };
+
+export const defaultRedirectMessage = "Para continuar, fale com a nossa equipe por este WhatsApp:";
+
+export function isDepartmentOption(
+  option: WhatsAppMenuOption,
+): option is Extract<WhatsAppMenuOption, { departmentId: string }> {
+  return option.target !== "whatsapp";
+}
+
+/** Accepts digits with or without formatting; Brazilian numbers without 55 get the country code. */
+function whatsappPhone(value: unknown): string {
+  const digits = typeof value === "string" ? value.replace(/\D/g, "") : "";
+  const normalized = digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
+  if (normalized.length < 12 || normalized.length > 15) {
+    throw new ApiError(422, "invalid_menu_phone", "Informe o WhatsApp com DDD, por exemplo 21 99999-9999.");
+  }
+  return normalized;
 }
 
 interface WhatsAppMenu {
@@ -60,28 +77,37 @@ export async function handleWhatsAppMenu(
   if (!Array.isArray(body.options) || !body.options.length || body.options.length > 10) {
     throw new ApiError(422, "invalid_menu_options", "Adicione entre 1 e 10 opções ao menu.");
   }
-  const options = body.options.map((value) => {
+  const options = body.options.map((value): WhatsAppMenuOption => {
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      throw new ApiError(422, "invalid_menu_option", "Cada opção deve ter um título e um setor.");
+      throw new ApiError(422, "invalid_menu_option", "Cada opção deve ter um título e um destino.");
     }
     const option = value as Record<string, unknown>;
-    return {
-      id: crypto.randomUUID(),
-      title: requiredString(option, "title", 24),
-      departmentId: requiredId(option.departmentId, "setor"),
-    };
+    const id = crypto.randomUUID();
+    const title = requiredString(option, "title", 24);
+    if (option.target === "whatsapp") {
+      return {
+        id,
+        title,
+        target: "whatsapp",
+        whatsappPhone: whatsappPhone(option.whatsappPhone),
+        whatsappMessage: optionalString(option, "whatsappMessage", 512) || defaultRedirectMessage,
+      };
+    }
+    return { id, title, target: "department", departmentId: requiredId(option.departmentId, "setor") };
   });
   if (new Set(options.map(({ title }) => title.toLocaleLowerCase("pt-BR"))).size !== options.length) {
     throw new ApiError(422, "duplicate_menu_title", "Use um título diferente para cada opção.");
   }
-  const departmentIds = [...new Set(options.map(({ departmentId }) => departmentId))];
-  const placeholders = departmentIds.map(() => "?").join(", ");
-  const valid = await db.prepare(
-    `SELECT COUNT(*) AS count FROM departments
-     WHERE tenant_id = ? AND status = 'active' AND deleted_at IS NULL AND id IN (${placeholders})`,
-  ).bind(tenantId, ...departmentIds).first<{ count: number }>();
-  if (valid?.count !== departmentIds.length) {
-    throw new ApiError(422, "invalid_menu_department", "Selecione setores ativos da própria empresa.");
+  const departmentIds = [...new Set(options.filter(isDepartmentOption).map(({ departmentId }) => departmentId))];
+  if (departmentIds.length) {
+    const placeholders = departmentIds.map(() => "?").join(", ");
+    const valid = await db.prepare(
+      `SELECT COUNT(*) AS count FROM departments
+       WHERE tenant_id = ? AND status = 'active' AND deleted_at IS NULL AND id IN (${placeholders})`,
+    ).bind(tenantId, ...departmentIds).first<{ count: number }>();
+    if (valid?.count !== departmentIds.length) {
+      throw new ApiError(422, "invalid_menu_department", "Selecione setores ativos da própria empresa.");
+    }
   }
 
   await db.prepare(

@@ -9,7 +9,13 @@ import { ApiError } from "../errors";
 import { json, optionalString, readJson, requiredId, requiredString } from "../http";
 import { verifySecret, type AuthenticatedUser } from "../security";
 import { decryptSecret, encryptSecret } from "../secret-encryption";
-import { defaultIrtechMenu, handleWhatsAppMenu, loadWhatsAppMenu, type WhatsAppMenuOption } from "../whatsapp-menu";
+import {
+  defaultIrtechMenu,
+  handleWhatsAppMenu,
+  isDepartmentOption,
+  loadWhatsAppMenu,
+  type WhatsAppMenuOption,
+} from "../whatsapp-menu";
 
 type WhatsAppAccount = {
   phone_number_id: string;
@@ -281,7 +287,7 @@ async function processWhatsAppWebhook(env: WorkerEnv, body: Record<string, unkno
       const menu = account.active_company_slug ? await loadWhatsAppMenu(env.DB, account.tenant_id) ?? legacyMenu : null;
       for (const message of messages) {
         await receiveWhatsAppMessage(
-          env, account.tenant_id, account.default_department_id, message,
+          env, account, account.tenant_id, account.default_department_id, message,
           menu?.enabled ? { account, greeting: menu.greeting, options: menu.options } : null,
           legacyMenu?.options,
         );
@@ -292,6 +298,7 @@ async function processWhatsAppWebhook(env: WorkerEnv, body: Record<string, unkno
 
 async function receiveWhatsAppMessage(
   env: WorkerEnv,
+  account: WhatsAppAccount,
   tenantId: string,
   departmentId: string,
   message: Record<string, unknown>,
@@ -362,7 +369,7 @@ async function receiveWhatsAppMessage(
   const conversationId = crypto.randomUUID();
   const inboundId = crypto.randomUUID();
   // Keep the new conversation and its first message in the same transaction so a redelivery cannot send another menu.
-  const [opened, received] = await env.DB.batch([
+  const [opened, received, , redirectClaim] = await env.DB.batch([
     env.DB
       .prepare(
         `INSERT INTO conversations
@@ -392,7 +399,17 @@ async function receiveWhatsAppMessage(
          )`,
       )
       .bind(timestamp, tenantId, tenantId, inboundId),
-    ...(menuOption && sentMenu ? [
+    ...(menuOption && sentMenu && !isDepartmentOption(menuOption) ? [
+      // Claim the redirect once; the link is sent only when this update wins.
+      env.DB.prepare(
+        `UPDATE conversations SET whatsapp_menu_selected = 1
+         WHERE tenant_id = ? AND id = ? AND whatsapp_menu_selected = 0
+           AND EXISTS (
+             SELECT 1 FROM messages WHERE tenant_id = ? AND id = ? AND conversation_id = ?
+           )`,
+      ).bind(tenantId, sentMenu.conversation_id, tenantId, inboundId, sentMenu.conversation_id),
+    ] : []),
+    ...(menuOption && sentMenu && isDepartmentOption(menuOption) ? [
       env.DB.prepare(
         `UPDATE conversations
          SET assigned_user_id = CASE WHEN department_id = ? THEN assigned_user_id ELSE NULL END,
@@ -412,6 +429,10 @@ async function receiveWhatsAppMessage(
     ] : []),
   ]);
 
+  if (menuOption && sentMenu && !isDepartmentOption(menuOption) && redirectClaim?.meta.changes) {
+    await redirectToWhatsApp(env, account, tenantId, sentMenu.conversation_id, waId, menuOption);
+    return;
+  }
   if (!menu || !opened.meta.changes || !received.meta.changes || interactive || Date.now() - timestampDate.getTime() >= 86_400_000) {
     return;
   }
@@ -419,7 +440,7 @@ async function receiveWhatsAppMessage(
     "SELECT id FROM departments WHERE tenant_id = ? AND status = 'active' AND deleted_at IS NULL",
   ).bind(tenantId).all<{ id: string }>();
   const activeDepartmentIds = new Set(departments.results.map(({ id }) => id));
-  const availableOptions = menu.options.filter(option => activeDepartmentIds.has(option.departmentId));
+  const availableOptions = menu.options.filter(option => !isDepartmentOption(option) || activeDepartmentIds.has(option.departmentId));
   if (!availableOptions.length) return;
   let welcome: { id: string };
   try {
@@ -451,6 +472,38 @@ async function receiveWhatsAppMessage(
       welcome.id, JSON.stringify(availableOptions),
     )
     .run();
+}
+
+/** Sends the click-to-chat link and closes the conversation; on failure it stays open for the team. */
+async function redirectToWhatsApp(
+  env: WorkerEnv,
+  account: WhatsAppAccount,
+  tenantId: string,
+  conversationId: string,
+  recipient: string,
+  option: Extract<WhatsAppMenuOption, { target: "whatsapp" }>,
+): Promise<void> {
+  const body = `${option.whatsappMessage}\nhttps://wa.me/${option.whatsappPhone}`;
+  let sent: { id: string };
+  try {
+    sent = await sendWhatsAppMessage(env, account, recipient, {
+      type: "text",
+      text: { preview_url: true, body },
+    });
+  } catch {
+    console.warn("Não foi possível enviar o link de WhatsApp escolhido no menu.");
+    return;
+  }
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO messages
+       (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status)
+       VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted')`,
+    ).bind(crypto.randomUUID(), tenantId, conversationId, body, sent.id),
+    env.DB.prepare(
+      "UPDATE conversations SET status = 'resolved', updated_at = ? WHERE tenant_id = ? AND id = ?",
+    ).bind(new Date().toISOString(), tenantId, conversationId),
+  ]);
 }
 
 export async function sendWhatsAppText(

@@ -6,8 +6,14 @@ import type { DepartmentOption } from "./ChannelConnectionWizard";
 interface MenuOption {
   id: string;
   title: string;
-  departmentId: string;
+  target?: "department" | "whatsapp";
+  departmentId?: string;
+  whatsappPhone?: string;
+  whatsappMessage?: string;
 }
+
+const whatsappTarget = "__whatsapp__";
+const defaultRedirectMessage = "Para continuar, fale com a nossa equipe por este WhatsApp:";
 
 interface MenuSettings {
   enabled: boolean;
@@ -50,6 +56,17 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
     setSaved(false);
   }
 
+  function changeOption(id: string, changes: Partial<MenuOption>) {
+    if (!menu) return;
+    changeMenu({ ...menu, options: menu.options.map((row) => row.id === id ? { ...row, ...changes } : row) });
+  }
+
+  function changeDestination(option: MenuOption, value: string) {
+    changeOption(option.id, value === whatsappTarget
+      ? { target: "whatsapp", whatsappMessage: option.whatsappMessage || defaultRedirectMessage }
+      : { target: "department", departmentId: value });
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!menu || !menu.options.length || saving) return;
@@ -75,7 +92,7 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800"><List className="size-5" /></span>
         <div>
           <h2 className="font-semibold text-slate-950">Menu de atendimento</h2>
-          <p className="mt-1 text-sm text-slate-500">Associe cada opção do WhatsApp ao setor que vai receber a conversa.</p>
+          <p className="mt-1 text-sm text-slate-500">Associe cada opção do WhatsApp ao setor que vai receber a conversa ou a outro número de WhatsApp.</p>
         </div>
       </div>
       {error && <p role="alert" className="mt-4 text-sm text-rose-700">{error}</p>}
@@ -96,29 +113,46 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
               <label className="text-sm font-medium text-slate-700">
                 Texto no WhatsApp
                 <input required maxLength={24} value={option.title} className={inputClass}
-                  onChange={(event) => changeMenu({
-                    ...menu,
-                    options: menu.options.map((row) => row.id === option.id ? { ...row, title: event.target.value } : row),
-                  })} />
+                  onChange={(event) => changeOption(option.id, { title: event.target.value })} />
               </label>
               <label className="text-sm font-medium text-slate-700">
-                Setor responsável
-                <select required value={option.departmentId} className={inputClass}
-                  onChange={(event) => changeMenu({
-                    ...menu,
-                    options: menu.options.map((row) => row.id === option.id ? { ...row, departmentId: event.target.value } : row),
-                  })}>
-                  <option value="">Selecione um setor</option>
-                  {option.departmentId && !departments.some(({ id }) => id === option.departmentId) && (
+                Encaminhar para
+                <select required value={option.target === "whatsapp" ? whatsappTarget : option.departmentId ?? ""} className={inputClass}
+                  onChange={(event) => changeDestination(option, event.target.value)}>
+                  <option value="">Selecione um destino</option>
+                  {option.target !== "whatsapp" && option.departmentId && !departments.some(({ id }) => id === option.departmentId) && (
                     <option value={option.departmentId} disabled>Setor indisponível</option>
                   )}
-                  {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  <optgroup label="Setores">
+                    {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </optgroup>
+                  <optgroup label="Fora do Atendimento">
+                    <option value={whatsappTarget}>Outro número de WhatsApp</option>
+                  </optgroup>
                 </select>
               </label>
               <button type="button" aria-label={`Remover opção ${index + 1}`} className="self-end justify-self-start rounded-lg p-3 text-slate-500 hover:bg-rose-50 hover:text-rose-700"
                 onClick={() => changeMenu({ ...menu, options: menu.options.filter((row) => row.id !== option.id) })}>
                 <Trash2 className="size-4" />
               </button>
+              {option.target === "whatsapp" && (
+                <>
+                  <label className="text-sm font-medium text-slate-700">
+                    Número do WhatsApp
+                    <input required type="tel" inputMode="tel" maxLength={24} value={option.whatsappPhone ?? ""}
+                      placeholder="21 99999-9999" className={inputClass}
+                      onChange={(event) => changeOption(option.id, { whatsappPhone: event.target.value })} />
+                  </label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Mensagem antes do link
+                    <input maxLength={512} value={option.whatsappMessage ?? ""} placeholder={defaultRedirectMessage} className={inputClass}
+                      onChange={(event) => changeOption(option.id, { whatsappMessage: event.target.value })} />
+                  </label>
+                  <p className="text-xs text-slate-500 sm:col-span-3">
+                    O cliente recebe a mensagem com o link wa.me do número, e a conversa é marcada como resolvida.
+                  </p>
+                </>
+              )}
             </fieldset>
           ))}
           {!departments.length && <p className="text-sm text-slate-500">Cadastre um setor ativo em <strong>Setores</strong> para montar o menu.</p>}
@@ -126,7 +160,7 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
             <button type="button" disabled={menu.options.length >= 10 || !departments.length}
               onClick={() => changeMenu({
                 ...menu,
-                options: [...menu.options, { id: crypto.randomUUID(), title: "", departmentId: "" }],
+                options: [...menu.options, { id: crypto.randomUUID(), title: "", target: "department", departmentId: "" }],
               })}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 disabled:opacity-50">
               <Plus className="size-4" />Adicionar opção
