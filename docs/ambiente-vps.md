@@ -2,7 +2,7 @@
 
 ## Onde retomar
 
-Em 08/12/2026, a VPS estava executando a versão `68c8563` da branch `master`. A interface e a API estão acessíveis via HTTPS. [Atendimento online](https://atendimento.irtechoficial.com.br/) [Verificação da API](https://atendimento.irtechoficial.com.br/api/health)
+Em 08/12/2026, a VPS estava executando a versão `d261626` da branch `master`. A interface e a API estão acessíveis via HTTPS. [Atendimento online](https://atendimento.irtechoficial.com.br/) [Verificação da API](https://atendimento.irtechoficial.com.br/api/health)
 
 - Use o espaço **`irtech`** com a conta de administrador da empresa para acessar **Canais** e **Conversas**. O espaço **`ir-tech`** é o da administração da plataforma. As credenciais devem ser solicitadas à IRTECH e mantidas fora do Git.
 - Em **Canais**, a conexão **WhatsApp teste Meta** vincula o número de demonstração do app **IRTECH Atendimento** ao setor **Atendimento**. A assinatura do campo `messages` e o vínculo do app com a conta de teste foram confirmados.
@@ -27,6 +27,7 @@ Em 08/12/2026, a VPS estava executando a versão `68c8563` da branch `master`. A
 | [`592da27`](https://github.com/IRTech-RJ/Atendimento/commit/592da27) | Menu de WhatsApp configurável e encaminhamento por setor. |
 | [`f715654`](https://github.com/IRTech-RJ/Atendimento/commit/f715654) | Senhas de 8 caracteres para usuários da empresa. |
 | [`68c8563`](https://github.com/IRTech-RJ/Atendimento/commit/68c8563) | Botão Sair sempre visível, com rolagem no menu lateral. |
+| [`d261626`](https://github.com/IRTech-RJ/Atendimento/commit/d261626) | Opção do menu que encaminha o cliente para outro número de WhatsApp. |
 
 ## Teste com o número de demonstração da Meta
 
