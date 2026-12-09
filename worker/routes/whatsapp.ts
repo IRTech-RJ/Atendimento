@@ -9,14 +9,7 @@ import { ApiError } from "../errors";
 import { json, optionalString, readJson, requiredId, requiredString } from "../http";
 import { verifySecret, type AuthenticatedUser } from "../security";
 import { decryptSecret, encryptSecret } from "../secret-encryption";
-
-const irtechGreeting = "Olá, bem-vindo à IRTECH! Como podemos ajudar?";
-const irtechMenuOptions = [
-  { id: "irtech_digitalprice", title: "1 - Digitalprice" },
-  { id: "irtech_infraestrutura_ti", title: "2 - Infraestrutura e TI" },
-  { id: "irtech_cftv", title: "3 - CFTV" },
-  { id: "irtech_atendente", title: "4 - Falar com atendente" },
-];
+import { defaultIrtechMenu, handleWhatsAppMenu, loadWhatsAppMenu, type WhatsAppMenuOption } from "../whatsapp-menu";
 
 type WhatsAppAccount = {
   phone_number_id: string;
@@ -39,6 +32,9 @@ export async function handleWhatsAppAccountRoutes(
     );
   }
   await requirePermission(env.DB, user, tenantId, "company.conversations.manage");
+  if (path.length === 1 && path[0] === "menu") {
+    return handleWhatsAppMenu(request, env.DB, tenantId, env.WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID);
+  }
   if (path.length !== 0) throw new ApiError(404, "not_found", "Rota não encontrada.");
 
   if (request.method === "GET") {
@@ -277,12 +273,18 @@ async function processWhatsAppWebhook(env: WorkerEnv, body: Record<string, unkno
         }
       }
 
-      const menuAccount = account.active_company_slug === "irtech" && phoneNumberId === env.WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID
-        ? account
-        : null;
       const messages = Array.isArray(value.messages) ? value.messages as Array<Record<string, unknown>> : [];
+      if (!messages.length) continue;
+      const legacyMenu = account.active_company_slug === "irtech" && phoneNumberId === env.WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID
+        ? defaultIrtechMenu(account.default_department_id)
+        : null;
+      const menu = account.active_company_slug ? await loadWhatsAppMenu(env.DB, account.tenant_id) ?? legacyMenu : null;
       for (const message of messages) {
-        await receiveWhatsAppMessage(env, account.tenant_id, account.default_department_id, message, menuAccount);
+        await receiveWhatsAppMessage(
+          env, account.tenant_id, account.default_department_id, message,
+          menu?.enabled ? { account, greeting: menu.greeting, options: menu.options } : null,
+          legacyMenu?.options,
+        );
       }
     }
   }
@@ -293,7 +295,8 @@ async function receiveWhatsAppMessage(
   tenantId: string,
   departmentId: string,
   message: Record<string, unknown>,
-  menuAccount: WhatsAppAccount | null,
+  menu: { account: WhatsAppAccount; greeting: string; options: WhatsAppMenuOption[] } | null,
+  legacyOptions?: WhatsAppMenuOption[],
 ): Promise<void> {
   const externalId = typeof message.id === "string" ? message.id : "";
   if (!externalId) return;
@@ -308,16 +311,7 @@ async function receiveWhatsAppMessage(
   const phone = `+${waId}`;
   const interactive = message.interactive as { type?: string; list_reply?: { id?: string; title?: string } } | undefined;
   const listReply = interactive?.type === "list_reply" ? interactive.list_reply : undefined;
-  const menuOption = irtechMenuOptions.find(option => option.id === listReply?.id);
-  const textRecord = message.text as Record<string, unknown> | undefined;
-  let text = "Mídia ou mensagem não suportada recebida pelo WhatsApp.";
-  if (typeof textRecord?.body === "string") {
-    text = textRecord.body;
-  } else if (menuAccount && menuOption) {
-    text = `Opção escolhida · ${menuOption.title}`;
-  } else if (typeof listReply?.title === "string") {
-    text = listReply.title;
-  }
+  const contextId = (message.context as { id?: unknown } | undefined)?.id;
   const timestampSeconds = typeof message.timestamp === "string" ? Number(message.timestamp) : NaN;
   const timestampDate = Number.isFinite(timestampSeconds) ? new Date(timestampSeconds * 1000) : new Date();
   const timestamp = Number.isFinite(timestampDate.getTime()) ? timestampDate.toISOString() : new Date().toISOString();
@@ -339,6 +333,27 @@ async function receiveWhatsAppMessage(
       .bind(crypto.randomUUID(), tenantId, phone, phone)
       .first<{ id: string }>();
     if (!contact) throw new ApiError(500, "whatsapp_contact_missing", "Não foi possível registrar o contato.");
+  }
+
+  // Route only a reply to a list actually sent to this contact in this workspace.
+  const sentMenu = listReply && typeof contextId === "string" ? await env.DB.prepare(
+    `SELECT m.conversation_id, m.whatsapp_menu_options
+     FROM messages m
+     JOIN conversations cv ON cv.tenant_id = m.tenant_id AND cv.id = m.conversation_id
+     WHERE m.tenant_id = ? AND cv.contact_id = ? AND m.provider = 'whatsapp'
+       AND m.provider_external_id = ? AND m.whatsapp_menu_options IS NOT NULL`,
+  ).bind(tenantId, contact.id, contextId)
+    .first<{ conversation_id: string; whatsapp_menu_options: string }>() : null;
+  const options = sentMenu ? JSON.parse(sentMenu.whatsapp_menu_options) as WhatsAppMenuOption[] : legacyOptions;
+  const menuOption = listReply && options?.find(option => option.id === listReply.id);
+  const textRecord = message.text as Record<string, unknown> | undefined;
+  let text = "Mídia ou mensagem não suportada recebida pelo WhatsApp.";
+  if (typeof textRecord?.body === "string") {
+    text = textRecord.body;
+  } else if (menuOption) {
+    text = `Opção escolhida · ${menuOption.title}`;
+  } else if (typeof listReply?.title === "string") {
+    text = listReply.title;
   }
 
   const activeConversation = `SELECT id FROM conversations
@@ -377,19 +392,46 @@ async function receiveWhatsAppMessage(
          )`,
       )
       .bind(timestamp, tenantId, tenantId, inboundId),
+    ...(menuOption && sentMenu ? [
+      env.DB.prepare(
+        `UPDATE conversations
+         SET assigned_user_id = CASE WHEN department_id = ? THEN assigned_user_id ELSE NULL END,
+             department_id = ?, whatsapp_menu_selected = 1
+         WHERE tenant_id = ? AND id = ? AND department_id = ? AND whatsapp_menu_selected = 0
+           AND EXISTS (
+             SELECT 1 FROM messages WHERE tenant_id = ? AND id = ? AND conversation_id = ?
+           )
+           AND EXISTS (
+             SELECT 1 FROM departments WHERE tenant_id = ? AND id = ?
+               AND status = 'active' AND deleted_at IS NULL
+           )`,
+      ).bind(
+        menuOption.departmentId, menuOption.departmentId, tenantId, sentMenu.conversation_id, departmentId,
+        tenantId, inboundId, sentMenu.conversation_id, tenantId, menuOption.departmentId,
+      ),
+    ] : []),
   ]);
 
-  if (!menuAccount || !opened.meta.changes || !received.meta.changes || interactive || Date.now() - timestampDate.getTime() >= 86_400_000) {
+  if (!menu || !opened.meta.changes || !received.meta.changes || interactive || Date.now() - timestampDate.getTime() >= 86_400_000) {
     return;
   }
+  const departments = await env.DB.prepare(
+    "SELECT id FROM departments WHERE tenant_id = ? AND status = 'active' AND deleted_at IS NULL",
+  ).bind(tenantId).all<{ id: string }>();
+  const activeDepartmentIds = new Set(departments.results.map(({ id }) => id));
+  const availableOptions = menu.options.filter(option => activeDepartmentIds.has(option.departmentId));
+  if (!availableOptions.length) return;
   let welcome: { id: string };
   try {
-    welcome = await sendWhatsAppMessage(env, menuAccount, waId, {
+    welcome = await sendWhatsAppMessage(env, menu.account, waId, {
       type: "interactive",
       interactive: {
         type: "list",
-        body: { text: irtechGreeting },
-        action: { button: "Ver opções", sections: [{ title: "Como podemos ajudar?", rows: irtechMenuOptions }] },
+        body: { text: menu.greeting },
+        action: {
+          button: "Ver opções",
+          sections: [{ title: "Atendimento", rows: availableOptions.map(({ id, title }) => ({ id, title })) }],
+        },
       },
     });
   } catch {
@@ -400,13 +442,13 @@ async function receiveWhatsAppMessage(
   await env.DB
     .prepare(
       `INSERT INTO messages
-       (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status)
-       VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted')`,
+       (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status, whatsapp_menu_options)
+       VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted', ?)`,
     )
     .bind(
       crypto.randomUUID(), tenantId, conversationId,
-      [irtechGreeting, ...irtechMenuOptions.map(option => option.title)].join("\n"),
-      welcome.id,
+      [menu.greeting, ...availableOptions.map(option => option.title)].join("\n"),
+      welcome.id, JSON.stringify(availableOptions),
     )
     .run();
 }

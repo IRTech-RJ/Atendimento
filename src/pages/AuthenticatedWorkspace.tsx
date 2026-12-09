@@ -4,6 +4,8 @@ import {
   ChannelConnectionWizard,
   type WhatsAppChannelAccount,
 } from "../components/ChannelConnectionWizard";
+import { UserSectorsEditor } from "../components/UserSectorsEditor";
+import { WhatsAppMenuSettings } from "../components/WhatsAppMenuSettings";
 import { WorkspaceLayout } from "../layouts/WorkspaceLayout";
 import { AuthenticatedConversationsPage } from "./AuthenticatedConversationsPage";
 import { apiRequest, type AuthenticatedUser } from "../services/auth";
@@ -53,6 +55,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
   const [users, setUsers] = useState<UserRecord[]>([]);
+  const [editingUserSectors, setEditingUserSectors] = useState<UserRecord | null>(null);
   const [departments, setDepartments] = useState<DepartmentRecord[]>([]);
   const [whatsappAccount, setWhatsappAccount] = useState<WhatsAppChannelAccount | null>(null);
   const [whatsappWizardOpen, setWhatsappWizardOpen] = useState(false);
@@ -68,6 +71,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
     ? companies.find((company) => company.id === tenantId)?.name
     : user.company?.name;
   const tenantPath = tenantId ? `/api/tenants/${tenantId}` : "";
+  const activeDepartments = departments.filter(({ status }) => status === "active");
 
   function navigate(nextSection: AdminSection | CompanySection) {
     if (isPlatformAdmin) setAdminSection(nextSection as AdminSection);
@@ -229,7 +233,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
           departments: departmentIds.map((departmentId) => ({
             departmentId,
             canViewConversations: true,
-            canReply: role === "agent",
+            canReply: role !== "company_admin",
           })),
         },
       });
@@ -392,24 +396,37 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
                     <option value="supervisor">Supervisor</option>
                     <option value="company_admin">Administrador da empresa</option>
                   </select>
-                  <label className="text-sm text-slate-600 sm:col-span-2">Setores
-                    <select name="departmentIds" multiple className="mt-1.5 min-h-24 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
-                      {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-                    </select>
-                    <span className="mt-1 block text-xs text-slate-400">Use Ctrl para selecionar mais de um setor.</span>
-                  </label>
+                  <fieldset className="space-y-2 text-sm text-slate-600 sm:col-span-2">
+                    <legend className="mb-2 font-medium">Setores que pode atender</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {activeDepartments.map((department) => (
+                        <label key={department.id} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+                          <input type="checkbox" name="departmentIds" value={department.id} className="size-4 accent-teal-700" />
+                          {department.name}
+                        </label>
+                      ))}
+                    </div>
+                    {activeDepartments.length === 0 && <p>Cadastre um setor ativo em <strong>Setores</strong>.</p>}
+                    <p className="text-xs text-slate-500">Atendentes e supervisores acessam apenas os setores marcados.</p>
+                  </fieldset>
                   <button className="inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white sm:col-span-2 sm:justify-self-start">
                     <Plus className="size-4" />Criar usuário
                   </button>
                 </form>
                 <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   {users.map((record) => (
-                    <article key={record.id} className="flex items-center gap-3 px-5 py-4">
+                    <article key={record.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                       <span className="grid size-9 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
                         {record.name.slice(0, 1)}
                       </span>
                       <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium text-slate-900">{record.name}</p><p className="text-xs text-slate-500">{record.email}</p></div>
                       <span className="text-xs text-slate-500">{record.role} · {record.status}</span>
+                      {record.role !== "company_admin" && (
+                        <button type="button" onClick={() => setEditingUserSectors(record)}
+                          className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                          Editar setores
+                        </button>
+                      )}
                     </article>
                   ))}
                   {users.length === 0 && <p className="px-5 py-10 text-center text-sm text-slate-500">Nenhum usuário cadastrado.</p>}
@@ -547,6 +564,10 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
                 </button>
               </article>
             </div>
+            {tenantPath && (
+              <WhatsAppMenuSettings key={tenantPath} tenantPath={tenantPath}
+                companyName={companyName ?? "nossa empresa"} departments={activeDepartments} />
+            )}
             <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
               <Settings2 className="mt-0.5 size-4 shrink-0 text-slate-400" />
               <p>As credenciais dos canais são armazenadas criptografadas. Webhooks precisam de um endereço público HTTPS.</p>
@@ -557,6 +578,14 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
           <AuthenticatedConversationsPage tenantPath={tenantPath} />
         )}
       </div>
+      {editingUserSectors && tenantPath && (
+        <UserSectorsEditor userPath={`${tenantPath}/users/${editingUserSectors.id}`} userName={editingUserSectors.name}
+          departments={activeDepartments} onClose={() => setEditingUserSectors(null)}
+          onSaved={() => {
+            setEditingUserSectors(null);
+            setNotice("Setores do usuário atualizados.");
+          }} />
+      )}
       {whatsappWizardOpen && tenantPath && (
         <ChannelConnectionWizard
           tenantPath={tenantPath}

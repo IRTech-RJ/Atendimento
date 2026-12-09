@@ -8,9 +8,10 @@ interface ModalProps {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
   submitLabel: string;
+  submitDisabled?: boolean;
 }
 
-export function Modal({ title, description, onClose, onSubmit, children, submitLabel }: ModalProps) {
+export function Modal({ title, description, onClose, onSubmit, children, submitLabel, submitDisabled }: ModalProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-[2px] sm:items-center sm:p-5"
@@ -36,7 +37,7 @@ export function Modal({ title, description, onClose, onSubmit, children, submitL
           <button type="button" className="rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+          <button type="submit" disabled={submitDisabled} className="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-50">
             {submitLabel}
           </button>
         </div>

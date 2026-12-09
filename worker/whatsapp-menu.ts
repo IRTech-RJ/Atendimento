@@ -1,0 +1,93 @@
+import { ApiError } from "./errors";
+import { json, optionalBoolean, readJson, requiredId, requiredString } from "./http";
+
+export interface WhatsAppMenuOption {
+  id: string;
+  title: string;
+  departmentId: string;
+}
+
+interface WhatsAppMenu {
+  enabled: boolean;
+  greeting: string;
+  options: WhatsAppMenuOption[];
+}
+
+export function defaultIrtechMenu(departmentId: string): WhatsAppMenu {
+  return {
+    enabled: true,
+    greeting: "Olá, bem-vindo à IRTECH! Como podemos ajudar?",
+    options: [
+      { id: "irtech_digitalprice", title: "1 - Digitalprice", departmentId },
+      { id: "irtech_infraestrutura_ti", title: "2 - Infraestrutura e TI", departmentId },
+      { id: "irtech_cftv", title: "3 - CFTV", departmentId },
+      { id: "irtech_atendente", title: "4 - Falar com atendente", departmentId },
+    ],
+  };
+}
+
+export async function loadWhatsAppMenu(db: D1Database, tenantId: string): Promise<WhatsAppMenu | null> {
+  const row = await db
+    .prepare("SELECT enabled, greeting, options_json FROM whatsapp_menus WHERE tenant_id = ?")
+    .bind(tenantId)
+    .first<{ enabled: number; greeting: string; options_json: string }>();
+  return row && { enabled: Boolean(row.enabled), greeting: row.greeting, options: JSON.parse(row.options_json) as WhatsAppMenuOption[] };
+}
+
+export async function handleWhatsAppMenu(
+  request: Request,
+  db: D1Database,
+  tenantId: string,
+  legacyPhoneId?: string,
+): Promise<Response> {
+  if (request.method === "GET") {
+    let menu = await loadWhatsAppMenu(db, tenantId);
+    if (!menu && legacyPhoneId) {
+      const legacy = await db.prepare(
+        `SELECT wa.default_department_id FROM whatsapp_accounts wa
+         JOIN companies c ON c.id = wa.tenant_id
+         WHERE wa.tenant_id = ? AND wa.phone_number_id = ? AND c.slug = 'irtech'`,
+      ).bind(tenantId, legacyPhoneId).first<{ default_department_id: string }>();
+      if (legacy) menu = defaultIrtechMenu(legacy.default_department_id);
+    }
+    return json({ menu });
+  }
+  if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed", "Método não permitido.");
+
+  const body = await readJson(request);
+  const enabled = optionalBoolean(body, "enabled", true);
+  const greeting = requiredString(body, "greeting", 1024);
+  if (!Array.isArray(body.options) || !body.options.length || body.options.length > 10) {
+    throw new ApiError(422, "invalid_menu_options", "Adicione entre 1 e 10 opções ao menu.");
+  }
+  const options = body.options.map((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      throw new ApiError(422, "invalid_menu_option", "Cada opção deve ter um título e um setor.");
+    }
+    const option = value as Record<string, unknown>;
+    return {
+      id: crypto.randomUUID(),
+      title: requiredString(option, "title", 24),
+      departmentId: requiredId(option.departmentId, "setor"),
+    };
+  });
+  if (new Set(options.map(({ title }) => title.toLocaleLowerCase("pt-BR"))).size !== options.length) {
+    throw new ApiError(422, "duplicate_menu_title", "Use um título diferente para cada opção.");
+  }
+  const departmentIds = [...new Set(options.map(({ departmentId }) => departmentId))];
+  const placeholders = departmentIds.map(() => "?").join(", ");
+  const valid = await db.prepare(
+    `SELECT COUNT(*) AS count FROM departments
+     WHERE tenant_id = ? AND status = 'active' AND deleted_at IS NULL AND id IN (${placeholders})`,
+  ).bind(tenantId, ...departmentIds).first<{ count: number }>();
+  if (valid?.count !== departmentIds.length) {
+    throw new ApiError(422, "invalid_menu_department", "Selecione setores ativos da própria empresa.");
+  }
+
+  await db.prepare(
+    `INSERT INTO whatsapp_menus (tenant_id, enabled, greeting, options_json) VALUES (?, ?, ?, ?)
+     ON CONFLICT(tenant_id) DO UPDATE SET
+       enabled = excluded.enabled, greeting = excluded.greeting, options_json = excluded.options_json`,
+  ).bind(tenantId, Number(enabled), greeting, JSON.stringify(options)).run();
+  return json({ menu: { enabled, greeting, options } });
+}

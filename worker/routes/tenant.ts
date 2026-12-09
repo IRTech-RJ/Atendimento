@@ -395,6 +395,9 @@ async function handleContacts(
            SELECT 1 FROM conversations cv
            JOIN user_departments ud
              ON ud.tenant_id = cv.tenant_id AND ud.department_id = cv.department_id
+           JOIN departments active_department
+             ON active_department.tenant_id = cv.tenant_id AND active_department.id = cv.department_id
+             AND active_department.status = 'active' AND active_department.deleted_at IS NULL
            WHERE cv.tenant_id = c.tenant_id AND cv.contact_id = c.id
              AND cv.deleted_at IS NULL AND ud.user_id = ? AND ud.can_view_conversations = 1
          )`;
@@ -498,7 +501,7 @@ async function handleConversations(
     await requirePermission(env.DB, user, tenantId, "company.conversations.read");
     const scope = isWideTenantRole(user)
       ? ""
-      : `AND EXISTS (
+      : `AND d.status = 'active' AND EXISTS (
            SELECT 1 FROM user_departments ud
            WHERE ud.tenant_id = cv.tenant_id AND ud.department_id = cv.department_id
              AND ud.user_id = ? AND ud.can_view_conversations = 1
@@ -937,6 +940,9 @@ async function getContact(
          SELECT 1 FROM conversations cv
          JOIN user_departments ud
            ON ud.tenant_id = cv.tenant_id AND ud.department_id = cv.department_id
+         JOIN departments active_department
+           ON active_department.tenant_id = cv.tenant_id AND active_department.id = cv.department_id
+           AND active_department.status = 'active' AND active_department.deleted_at IS NULL
          WHERE cv.tenant_id = c.tenant_id AND cv.contact_id = c.id
            AND cv.deleted_at IS NULL AND ud.user_id = ? AND ud.can_view_conversations = 1
        )`;
@@ -958,7 +964,7 @@ async function getConversation(
 ) {
   const scope = isWideTenantRole(user)
     ? ""
-    : `AND EXISTS (
+    : `AND d.status = 'active' AND EXISTS (
          SELECT 1 FROM user_departments ud
          WHERE ud.tenant_id = cv.tenant_id AND ud.department_id = cv.department_id
            AND ud.user_id = ? AND ud.can_view_conversations = 1

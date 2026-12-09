@@ -40,7 +40,13 @@ O token temporário da tela **Etapa 1. Experimente** da Meta precisa ser renovad
 
 ## Menu de boas-vindas da IRTECH
 
-Defina `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID` no arquivo protegido `.dev.vars` da VPS com o identificador do número de teste e reinicie o app. O menu é enviado após a primeira mensagem de uma nova conversa do espaço `irtech`, no número indicado. A escolha entre **Digitalprice**, **Infraestrutura e TI**, **CFTV** e **Falar com atendente** aparece no histórico da conversa no setor padrão do canal.
+1. Entre como administrador da empresa. Em **Setores**, crie os grupos de atendimento, por exemplo **Digitalprice**, **Infraestrutura e TI** e **CFTV**.
+2. Em **Equipe**, selecione os setores no cadastro ou use **Editar setores** em um atendente ou supervisor existente. Esses perfis só podem abrir conversas dos setores permitidos. Administradores da empresa têm acesso a todos os setores da empresa.
+3. Em **Canais → Menu de atendimento**, escreva a saudação, adicione até 10 opções e escolha o setor de destino de cada uma. Salve com **Enviar menu nas novas conversas** marcado. Para desativar o envio, desmarque e salve.
+
+Ao chegar, a conversa fica no setor padrão do canal. A primeira escolha válida no menu enviado encaminha a conversa e seu histórico inteiro para o setor escolhido. Se a opção apontar para um setor que ficou indisponível, a conversa permanece no setor padrão. Um menu já entregue usa os destinos que estavam configurados no momento do envio.
+
+O piloto `irtech` com o número indicado por `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID` mantém o menu inicial com todas as opções em **Atendimento** até que um administrador salve a configuração de destinos.
 
 Para validar com o mesmo celular, marque a conversa de teste anterior como **Resolvida** em **Conversas** e envie um novo **Olá** para o número de teste. Abra **Ver opções** no WhatsApp, escolha um item e confira o registro no painel.
 

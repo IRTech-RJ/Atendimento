@@ -1,6 +1,6 @@
 import { ArrowLeft, CheckCheck, CircleCheck, LoaderCircle, MessageCircle, RefreshCw, Search, Send, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { apiRequest } from "../services/auth";
+import { ApiRequestError, apiRequest } from "../services/auth";
 
 interface ConversationRecord {
   id: string;
@@ -49,7 +49,7 @@ function statusLabel(status: ConversationRecord["status"]): string {
 export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConversationsPageProps) {
   const [conversations, setConversations] = useState<ConversationRecord[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [messages, setMessages] = useState<MessageRecord[]>([]);
+  const [history, setHistory] = useState<{ conversationId: string; messages: MessageRecord[] } | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all");
   const [draft, setDraft] = useState("");
@@ -90,7 +90,7 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
 
   useEffect(() => {
     if (!selectedId) {
-      setMessages([]);
+      setHistory(null);
       return;
     }
     let active = true;
@@ -100,11 +100,18 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
           `${tenantPath}/conversations/${selectedId}/messages`,
         );
         if (active) {
-          setMessages(result.messages);
+          setHistory({ conversationId: selectedId, messages: result.messages });
           setError("");
         }
       } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Não foi possível carregar as mensagens.");
+        if (!active) return;
+        if (cause instanceof ApiRequestError && (cause.status === 403 || cause.status === 404)) {
+          setHistory(null);
+          setConversations((current) => current.filter(({ id }) => id !== selectedId));
+          setSelectedId((current) => current === selectedId ? "" : current);
+          setMobileListVisible(true);
+        }
+        setError(cause instanceof Error ? cause.message : "Não foi possível carregar as mensagens.");
       }
     }
 
@@ -132,6 +139,7 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
   }, [conversations, filter, search]);
 
   const selected = conversations.find((conversation) => conversation.id === selectedId) ?? null;
+  const messages = history?.conversationId === selectedId ? history.messages : [];
   const latestMessageId = messages[messages.length - 1]?.id;
 
   useEffect(() => {
@@ -149,7 +157,9 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
         `${tenantPath}/conversations/${selected.id}/messages`,
         { method: "POST", body: { direction: "outbound", body } },
       );
-      setMessages((current) => [...current, result.message]);
+      setHistory((current) => current?.conversationId === selected.id
+        ? { ...current, messages: [...current.messages, result.message] }
+        : current);
       setDraft("");
       setRefreshKey((current) => current + 1);
     } catch (cause) {
