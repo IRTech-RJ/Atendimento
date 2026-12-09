@@ -36,6 +36,7 @@ interface DepartmentAssignment {
 const tenantRoles = ["company_admin", "supervisor", "agent"] as const;
 const userStatuses = ["active", "inactive", "blocked"] as const;
 const conversationStatuses = ["open", "pending", "resolved", "closed"] as const;
+const minimumTenantPasswordLength = 8;
 
 export async function handleTenantRoutes(
   request: Request,
@@ -113,7 +114,7 @@ async function handleUsers(
     const name = requiredString(body, "name", 120);
     const email = emailAddress(requiredString(body, "email", 254));
     const role = oneOf(body.role, tenantRoles, "role");
-    const passwordHash = await hashPassword(requiredPassword(body));
+    const passwordHash = await hashPassword(requiredPassword(body, minimumTenantPasswordLength));
     const assignments = parseAssignments(body.departments);
     if (role === "agent" && assignments.length === 0) {
       throw new ApiError(422, "department_required", "Associe o atendente a pelo menos um setor.");
@@ -173,7 +174,9 @@ async function handleUsers(
       if (body.email !== undefined) updates.push(["email", emailAddress(requiredString(body, "email", 254))]);
       if (body.role !== undefined) updates.push(["role", oneOf(body.role, tenantRoles, "role")]);
       if (body.status !== undefined) updates.push(["status", oneOf(body.status, userStatuses, "status")]);
-      if (body.password !== undefined) updates.push(["password_hash", await hashPassword(requiredPassword(body))]);
+      if (body.password !== undefined) {
+        updates.push(["password_hash", await hashPassword(requiredPassword(body, minimumTenantPasswordLength))]);
+      }
       if (body.departments !== undefined) {
         const role = updates.find(([column]) => column === "role")?.[1] ?? target.role;
         const assignments = parseAssignments(body.departments);

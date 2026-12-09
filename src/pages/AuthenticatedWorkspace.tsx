@@ -390,7 +390,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
                   <h2 className="sm:col-span-2 font-semibold text-slate-900">Cadastrar usuário</h2>
                   <input name="name" required maxLength={120} placeholder="Nome" className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm" />
                   <input name="email" type="email" required maxLength={254} placeholder="E-mail" className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm" />
-                  <input name="password" type="password" required minLength={12} maxLength={128} placeholder="Senha (mínimo 12 caracteres)" className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm" />
+                  <input name="password" type="password" required minLength={8} maxLength={128} placeholder="Senha (mínimo 8 caracteres)" className="rounded-lg border border-slate-200 px-3 py-2.5 text-sm" />
                   <select name="role" className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm">
                     <option value="agent">Atendente</option>
                     <option value="supervisor">Supervisor</option>

@@ -80,14 +80,14 @@ export function optionalString(
   return normalized;
 }
 
-export function requiredPassword(body: JsonRecord): string {
+export function requiredPassword(body: JsonRecord, minimumLength = 12): string {
   const value = body.password;
   if (typeof value !== "string") {
     throw new ApiError(422, "invalid_password", "Informe uma senha.");
   }
   const characterCount = [...value].length;
-  if (characterCount < 12 || characterCount > 128 || new TextEncoder().encode(value).length > 256) {
-    throw new ApiError(422, "invalid_password", "A senha deve ter de 12 a 128 caracteres.");
+  if (characterCount < minimumLength || characterCount > 128 || new TextEncoder().encode(value).length > 256) {
+    throw new ApiError(422, "invalid_password", `A senha deve ter de ${minimumLength} a 128 caracteres.`);
   }
   return value;
 }
