@@ -52,6 +52,8 @@ Em **Encaminhar para**, uma opção também pode apontar para **Outro número de
 
 Ao chegar, a conversa fica no setor padrão do canal. A primeira escolha válida no menu enviado encaminha a conversa e seu histórico inteiro para o setor escolhido. Se a opção apontar para um setor que ficou indisponível, a conversa permanece no setor padrão. Um menu já entregue usa os destinos que estavam configurados no momento do envio.
 
+Para voltar ao menu inicial, o cliente pode digitar **0** ou tocar em **0 - Voltar ao menu** quando essa opção aparecer na lista. O robô abre um novo atendimento no setor padrão. O histórico anterior fica no setor em que foi atendido. A lista mostra o botão de retorno quando há espaço para mais uma opção.
+
 O piloto `irtech` com o número indicado por `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_ID` mantém o menu inicial com todas as opções em **Atendimento** até que um administrador salve a configuração de destinos.
 
 Para validar com o mesmo celular, marque a conversa de teste anterior como **Resolvida** em **Conversas** e envie um novo **Olá** para o número de teste. Abra **Ver opções** no WhatsApp, escolha um item e confira o registro no painel.

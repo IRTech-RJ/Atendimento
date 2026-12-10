@@ -93,6 +93,7 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
         <div>
           <h2 className="font-semibold text-slate-950">Menu de atendimento</h2>
           <p className="mt-1 text-sm text-slate-500">Associe cada opção do WhatsApp ao setor que vai receber a conversa ou a outro número de WhatsApp.</p>
+          <p className="mt-1 text-sm text-slate-500">O cliente pode digitar 0 para voltar ao menu inicial.</p>
         </div>
       </div>
       {error && <p role="alert" className="mt-4 text-sm text-rose-700">{error}</p>}

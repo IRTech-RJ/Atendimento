@@ -22,6 +22,9 @@ type WhatsAppAccount = {
   access_token_encrypted: string;
 };
 
+const returnMenuOption = { id: "return_to_root_menu", title: "0 - Voltar ao menu" };
+const returnMenuHint = "Digite 0 para voltar ao menu inicial.";
+
 export async function handleWhatsAppAccountRoutes(
   request: Request,
   env: WorkerEnv,
@@ -354,8 +357,15 @@ async function receiveWhatsAppMessage(
   const options = sentMenu ? JSON.parse(sentMenu.whatsapp_menu_options) as WhatsAppMenuOption[] : legacyOptions;
   const menuOption = listReply && options?.find(option => option.id === listReply.id);
   const textRecord = message.text as Record<string, unknown> | undefined;
+  const withinReplyWindow = Date.now() - timestampDate.getTime() < 86_400_000;
+  const returnToMenu = Boolean(menu && withinReplyWindow && (
+    (typeof textRecord?.body === "string" && textRecord.body.trim() === "0") ||
+    (sentMenu && listReply?.id === returnMenuOption.id)
+  ));
   let text = "Mídia ou mensagem não suportada recebida pelo WhatsApp.";
-  if (typeof textRecord?.body === "string") {
+  if (returnToMenu) {
+    text = returnMenuOption.title;
+  } else if (typeof textRecord?.body === "string") {
     text = textRecord.body;
   } else if (menuOption) {
     text = `Opção escolhida · ${menuOption.title}`;
@@ -365,9 +375,12 @@ async function receiveWhatsAppMessage(
 
   const activeConversation = `SELECT id FROM conversations
     WHERE tenant_id = ? AND contact_id = ? AND status IN ('open', 'pending') AND deleted_at IS NULL
-    ORDER BY updated_at DESC, id DESC LIMIT 1`;
+    ORDER BY (id = ?) DESC, updated_at DESC, id DESC LIMIT 1`;
   const conversationId = crypto.randomUUID();
   const inboundId = crypto.randomUUID();
+  const previousConversation = returnToMenu
+    ? await env.DB.prepare(activeConversation).bind(tenantId, contact.id, conversationId).first<{ id: string }>()
+    : null;
   // Keep the new conversation and its first message in the same transaction so a redelivery cannot send another menu.
   const [opened, received, , redirectClaim] = await env.DB.batch([
     env.DB
@@ -375,12 +388,15 @@ async function receiveWhatsAppMessage(
         `INSERT INTO conversations
          (id, tenant_id, contact_id, department_id, subject)
          SELECT ?, ?, ?, ?, ?
-         WHERE NOT EXISTS (${activeConversation})
+         WHERE (? = 1 OR NOT EXISTS (${activeConversation}))
            AND NOT EXISTS (
              SELECT 1 FROM messages WHERE provider = 'whatsapp' AND provider_external_id = ?
            )`,
       )
-      .bind(conversationId, tenantId, contact.id, departmentId, `WhatsApp ${phone}`, tenantId, contact.id, externalId),
+      .bind(
+        conversationId, tenantId, contact.id, departmentId, `WhatsApp ${phone}`,
+        Number(returnToMenu), tenantId, contact.id, conversationId, externalId,
+      ),
     env.DB
       .prepare(
         `INSERT INTO messages
@@ -390,7 +406,7 @@ async function receiveWhatsAppMessage(
          FROM (${activeConversation}) AS active WHERE 1
          ON CONFLICT (provider, provider_external_id) WHERE provider_external_id IS NOT NULL DO NOTHING`,
       )
-      .bind(inboundId, tenantId, text, timestamp, externalId, tenantId, contact.id),
+      .bind(inboundId, tenantId, text, timestamp, externalId, tenantId, contact.id, conversationId),
     env.DB
       .prepare(
         `UPDATE conversations SET status = 'open', updated_at = MAX(updated_at, ?)
@@ -430,10 +446,10 @@ async function receiveWhatsAppMessage(
   ]);
 
   if (menuOption && sentMenu && !isDepartmentOption(menuOption) && redirectClaim?.meta.changes) {
-    await redirectToWhatsApp(env, account, tenantId, sentMenu.conversation_id, waId, menuOption);
+    await redirectToWhatsApp(env, account, tenantId, sentMenu.conversation_id, waId, menuOption, Boolean(menu));
     return;
   }
-  if (!menu || !opened.meta.changes || !received.meta.changes || interactive || Date.now() - timestampDate.getTime() >= 86_400_000) {
+  if (!menu || !opened.meta.changes || !received.meta.changes || !withinReplyWindow || (interactive && !returnToMenu)) {
     return;
   }
   const departments = await env.DB.prepare(
@@ -442,6 +458,8 @@ async function receiveWhatsAppMessage(
   const activeDepartmentIds = new Set(departments.results.map(({ id }) => id));
   const availableOptions = menu.options.filter(option => !isDepartmentOption(option) || activeDepartmentIds.has(option.departmentId));
   if (!availableOptions.length) return;
+  const rows = availableOptions.map(({ id, title }) => ({ id, title }));
+  if (rows.length < 10) rows.push(returnMenuOption);
   let welcome: { id: string };
   try {
     welcome = await sendWhatsAppMessage(env, menu.account, waId, {
@@ -449,9 +467,10 @@ async function receiveWhatsAppMessage(
       interactive: {
         type: "list",
         body: { text: menu.greeting },
+        footer: { text: returnMenuHint },
         action: {
           button: "Ver opções",
-          sections: [{ title: "Atendimento", rows: availableOptions.map(({ id, title }) => ({ id, title })) }],
+          sections: [{ title: "Atendimento", rows }],
         },
       },
     });
@@ -460,18 +479,25 @@ async function receiveWhatsAppMessage(
     return;
   }
 
-  await env.DB
-    .prepare(
+  await env.DB.batch([
+    env.DB.prepare(
       `INSERT INTO messages
        (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status, whatsapp_menu_options)
        VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted', ?)`,
     )
     .bind(
       crypto.randomUUID(), tenantId, conversationId,
-      [menu.greeting, ...availableOptions.map(option => option.title)].join("\n"),
+      [menu.greeting, ...rows.map(option => option.title), returnMenuHint].join("\n"),
       welcome.id, JSON.stringify(availableOptions),
-    )
-    .run();
+    ),
+    ...(previousConversation ? [
+      // Keep the history in its original sector when the contact starts again.
+      env.DB.prepare(
+        `UPDATE conversations SET status = 'resolved'
+         WHERE tenant_id = ? AND id = ? AND status IN ('open', 'pending') AND deleted_at IS NULL`,
+      ).bind(tenantId, previousConversation.id),
+    ] : []),
+  ]);
 }
 
 /** Sends the click-to-chat link and closes the conversation; on failure it stays open for the team. */
@@ -482,8 +508,9 @@ async function redirectToWhatsApp(
   conversationId: string,
   recipient: string,
   option: Extract<WhatsAppMenuOption, { target: "whatsapp" }>,
+  menuEnabled: boolean,
 ): Promise<void> {
-  const body = `${option.whatsappMessage}\nhttps://wa.me/${option.whatsappPhone}`;
+  const body = [option.whatsappMessage, `https://wa.me/${option.whatsappPhone}`, ...(menuEnabled ? [returnMenuHint] : [])].join("\n");
   let sent: { id: string };
   try {
     sent = await sendWhatsAppMessage(env, account, recipient, {
