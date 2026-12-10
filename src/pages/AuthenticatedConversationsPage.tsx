@@ -307,7 +307,33 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
               </button>
             </header>
 
-            <form onSubmit={(event) => void sendReply(event)} className="shrink-0 border-b border-slate-200 bg-white p-3 sm:px-5">
+            <div ref={messagesRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#f7f9fa] px-4 py-5 sm:px-6">
+              {messages.length === 0 && (
+                <p className="mx-auto mt-8 max-w-sm rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-500">
+                  Esta conversa ainda não tem mensagens.
+                </p>
+              )}
+              {messages.map((message) => {
+                const outgoing = message.direction === "outbound";
+                return (
+                  <div key={message.id} className={`flex ${outgoing ? "justify-end" : "justify-start"}`}>
+                    <article className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
+                      outgoing
+                        ? "rounded-br-md bg-slate-900 text-white"
+                        : "rounded-bl-md border border-slate-200 bg-white text-slate-700"
+                    }`}>
+                      <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                      <p className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${outgoing ? "text-slate-400" : "text-slate-400"}`}>
+                        {formatTime(message.created_at)}
+                        {outgoing && <CheckCheck className="size-3" />}
+                      </p>
+                    </article>
+                  </div>
+                );
+              })}
+            </div>
+
+            <form onSubmit={(event) => void sendReply(event)} className="shrink-0 border-t border-slate-200 bg-white p-3 sm:px-5">
               <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/10">
                 <textarea
                   value={draft}
@@ -339,32 +365,6 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
                 <span className="ml-auto">{draft.length}/{telegramConversation ? 4096 : 10000}</span>
               </div>
             </form>
-
-            <div ref={messagesRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#f7f9fa] px-4 py-5 sm:px-6">
-              {messages.length === 0 && (
-                <p className="mx-auto mt-8 max-w-sm rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-500">
-                  Esta conversa ainda não tem mensagens.
-                </p>
-              )}
-              {messages.map((message) => {
-                const outgoing = message.direction === "outbound";
-                return (
-                  <div key={message.id} className={`flex ${outgoing ? "justify-end" : "justify-start"}`}>
-                    <article className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${
-                      outgoing
-                        ? "rounded-br-md bg-slate-900 text-white"
-                        : "rounded-bl-md border border-slate-200 bg-white text-slate-700"
-                    }`}>
-                      <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                      <p className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${outgoing ? "text-slate-400" : "text-slate-400"}`}>
-                        {formatTime(message.created_at)}
-                        {outgoing && <CheckCheck className="size-3" />}
-                      </p>
-                    </article>
-                  </div>
-                );
-              })}
-            </div>
           </div>
         ) : (
           <div className="hidden place-items-center text-center text-sm text-slate-500 lg:grid">
