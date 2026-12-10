@@ -266,6 +266,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
   }
 
   const selectedSection = isPlatformAdmin ? adminSection : companySection;
+  const conversationsView = selectedSection === "conversations";
   const heading = selectedSection === "overview"
     ? isPlatformAdmin ? "Painel IR Tech" : `Olá, ${companyName ?? "empresa"}`
     : selectedSection === "companies" ? "Empresas"
@@ -285,16 +286,20 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
       companyName={companyName}
       showDemoNotice={false}
     >
-      <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
-          {isPlatformAdmin ? "Administração IR Tech" : "Ambiente da empresa"}
-        </p>
+      <div className={conversationsView ? "flex min-h-0 flex-1 flex-col" : undefined}>
+        {!conversationsView && (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
+            {isPlatformAdmin ? "Administração IR Tech" : "Ambiente da empresa"}
+          </p>
+        )}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{heading}</h1>
-            <p className="mt-2 text-sm text-slate-500">
-              Sessão autenticada como {user.name} · perfil {user.role}
-            </p>
+            {!conversationsView && (
+              <p className="mt-2 text-sm text-slate-500">
+                Sessão autenticada como {user.name} · perfil {user.role}
+              </p>
+            )}
           </div>
           {(selectedSection === "users" || selectedSection === "departments") && isPlatformAdmin && (
             <label className="block text-sm font-medium text-slate-700 sm:w-72">
@@ -312,7 +317,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
 
         {error && <p role="alert" className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
         {notice && <p role="status" className="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</p>}
-        {tenantId && companyTrial && (
+        {tenantId && companyTrial && (!conversationsView || companyTrial.expired) && (
           <div className={`mt-5 flex items-start gap-3 rounded-xl border p-4 text-sm ${
             companyTrial.expired
               ? "border-amber-200 bg-amber-50 text-amber-900"

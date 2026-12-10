@@ -58,7 +58,7 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
   const [mobileListVisible, setMobileListVisible] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -143,8 +143,9 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
   const latestMessageId = messages[messages.length - 1]?.id;
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [latestMessageId]);
+    const historyPanel = messagesRef.current;
+    if (historyPanel) historyPanel.scrollTop = historyPanel.scrollHeight;
+  }, [latestMessageId, selectedId, mobileListVisible]);
 
   async function sendReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,9 +187,9 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
   const telegramConversation = selected?.contact_provider === "telegram";
 
   return (
-    <section className="mt-7 space-y-4">
-      {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
-      <div className="grid min-h-[620px] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
+    <section className="mt-3 flex min-h-0 flex-1 flex-col gap-3">
+      {error && <p role="alert" className="shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
+      <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className={`min-h-0 border-b border-slate-200 lg:flex lg:flex-col lg:border-b-0 lg:border-r ${mobileListVisible ? "flex flex-col" : "hidden"}`}>
           <div className="border-b border-slate-100 p-4">
             <label className="relative block">
@@ -263,7 +264,7 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
               </p>
             )}
           </div>
-          <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
+          <div className="flex shrink-0 items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-400">
             <span>{visibleConversations.length} conversas</span>
             <button type="button" onClick={() => setRefreshKey((current) => current + 1)} className="inline-flex items-center gap-1.5 hover:text-slate-700">
               <RefreshCw className="size-3.5" />Atualizar
@@ -272,8 +273,8 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
         </aside>
 
         {selected ? (
-          <div className={`min-h-[620px] min-w-0 flex-col ${mobileListVisible ? "hidden lg:flex" : "flex"}`}>
-            <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-5">
+          <div className={`min-h-0 min-w-0 flex-col ${mobileListVisible ? "hidden lg:flex" : "flex"}`}>
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-3 py-3 sm:px-5">
               <div className="flex min-w-0 items-center gap-3">
                 <button
                   type="button"
@@ -306,7 +307,40 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[#f7f9fa] px-4 py-5 sm:px-6">
+            <form onSubmit={(event) => void sendReply(event)} className="shrink-0 border-b border-slate-200 bg-white p-3 sm:px-5">
+              <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/10">
+                <textarea
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+                    event.preventDefault();
+                    if (!event.repeat && !sending && draft.trim()) event.currentTarget.form?.requestSubmit();
+                  }}
+                  enterKeyHint="send"
+                  rows={2}
+                  maxLength={telegramConversation ? 4096 : 10000}
+                  placeholder="Escreva uma resposta…"
+                  aria-label="Mensagem de resposta"
+                  className="min-h-12 min-w-0 flex-1 resize-none px-2 py-2 text-sm outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!draft.trim() || sending}
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg bg-teal-700 px-3 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  aria-label="Enviar resposta"
+                >
+                  {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+                  Enviar
+                </button>
+              </div>
+              <div className="mt-2 flex justify-between gap-2 text-xs text-slate-500">
+                <span className="hidden sm:block">Enter para enviar · Shift + Enter para quebrar linha</span>
+                <span className="ml-auto">{draft.length}/{telegramConversation ? 4096 : 10000}</span>
+              </div>
+            </form>
+
+            <div ref={messagesRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-[#f7f9fa] px-4 py-5 sm:px-6">
               {messages.length === 0 && (
                 <p className="mx-auto mt-8 max-w-sm rounded-xl border border-slate-200 bg-white px-4 py-3 text-center text-sm text-slate-500">
                   Esta conversa ainda não tem mensagens.
@@ -330,34 +364,10 @@ export function AuthenticatedConversationsPage({ tenantPath }: AuthenticatedConv
                   </div>
                 );
               })}
-              <div ref={messagesEndRef} />
             </div>
-
-            <form onSubmit={(event) => void sendReply(event)} className="border-t border-slate-100 bg-white p-3 sm:p-4">
-              <div className="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-2 transition focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/10">
-                <textarea
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  rows={2}
-                  maxLength={telegramConversation ? 4096 : 10000}
-                  placeholder="Escreva uma resposta…"
-                  aria-label="Mensagem de resposta"
-                  className="min-h-12 flex-1 resize-none px-2 py-2 text-sm outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!draft.trim() || sending}
-                  className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal-700 text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  aria-label="Enviar resposta"
-                >
-                  {sending ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
-                </button>
-              </div>
-              <p className="mt-2 text-right text-[10px] text-slate-400">{draft.length}/{telegramConversation ? 4096 : 10000}</p>
-            </form>
           </div>
         ) : (
-          <div className="hidden min-h-[620px] place-items-center text-center text-sm text-slate-500 lg:grid">
+          <div className="hidden place-items-center text-center text-sm text-slate-500 lg:grid">
             <div>
               <Smartphone className="mx-auto size-9 text-slate-300" />
               <p className="mt-3 font-medium text-slate-700">Sua central de conversas</p>
