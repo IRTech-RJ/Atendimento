@@ -41,7 +41,7 @@ const adminItems = [
 const companyItems = [
   { id: "overview", label: "Painel inicial", icon: LayoutDashboard },
   { id: "conversations", label: "Conversas", icon: MessageSquare },
-  { id: "contacts", label: "Contatos", icon: Contact },
+  { id: "contacts", label: "Clientes", icon: Contact },
   { id: "users", label: "Equipe", icon: Users },
   { id: "departments", label: "Setores", icon: Layers3 },
   { id: "whatsapp", label: "Canais", icon: MessageCircle },

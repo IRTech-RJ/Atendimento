@@ -8,6 +8,7 @@ import { UserSectorsEditor } from "../components/UserSectorsEditor";
 import { WhatsAppMenuSettings } from "../components/WhatsAppMenuSettings";
 import { WorkspaceLayout } from "../layouts/WorkspaceLayout";
 import { AuthenticatedConversationsPage } from "./AuthenticatedConversationsPage";
+import { AuthenticatedCustomersPage } from "./AuthenticatedCustomersPage";
 import { apiRequest, type AuthenticatedUser } from "../services/auth";
 import type { AdminSection, CompanySection } from "../types/workspace";
 
@@ -271,7 +272,8 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
       : selectedSection === "users" ? "Usuários"
         : selectedSection === "whatsapp" ? "Canais e integrações"
           : selectedSection === "conversations" ? "Conversas"
-          : "Setores";
+            : selectedSection === "contacts" ? "Clientes"
+              : "Setores";
 
   return (
     <WorkspaceLayout
@@ -576,6 +578,10 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
         )}
         {selectedSection === "conversations" && tenantId && (
           <AuthenticatedConversationsPage tenantPath={tenantPath} />
+        )}
+        {selectedSection === "contacts" && tenantPath && (
+          <AuthenticatedCustomersPage tenantPath={tenantPath}
+            canCreate={user.role === "company_admin"} readOnly={Boolean(companyTrial?.expired)} />
         )}
       </div>
       {editingUserSectors && tenantPath && (

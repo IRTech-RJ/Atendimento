@@ -392,6 +392,8 @@ async function handleContacts(
 ): Promise<Response> {
   if (path.length === 0 && request.method === "GET") {
     await requirePermission(env.DB, user, tenantId, "company.contacts.read");
+    const search = (new URL(request.url).searchParams.get("q") ?? "").trim().slice(0, 120);
+    const searchDigits = search.replace(/\D/g, "");
     const scope = isWideTenantRole(user)
       ? ""
       : `AND EXISTS (
@@ -404,14 +406,17 @@ async function handleContacts(
            WHERE cv.tenant_id = c.tenant_id AND cv.contact_id = c.id
              AND cv.deleted_at IS NULL AND ud.user_id = ? AND ud.can_view_conversations = 1
          )`;
+    const match = search ? `AND (
+      instr(lower(c.name), lower(?)) > 0 OR instr(lower(COALESCE(c.email, '')), lower(?)) > 0
+      OR (? <> '' AND instr(c.phone, ?) > 0)
+    )` : "";
     const query = `SELECT c.id, c.tenant_id, c.name, c.phone, c.email, c.notes, c.created_at, c.updated_at
                    FROM contacts c
-                   WHERE c.tenant_id = ? AND c.deleted_at IS NULL ${scope}
+                   WHERE c.tenant_id = ? AND c.deleted_at IS NULL ${scope} ${match}
                    ORDER BY c.name LIMIT 200`;
-    const statement = env.DB.prepare(query);
-    const result = isWideTenantRole(user)
-      ? await statement.bind(tenantId).all()
-      : await statement.bind(tenantId, user.id).all();
+    const args = isWideTenantRole(user) ? [tenantId] : [tenantId, user.id];
+    if (search) args.push(search, search, searchDigits, searchDigits);
+    const result = await env.DB.prepare(query).bind(...args).all();
     return json({ contacts: result.results });
   }
 
@@ -424,13 +429,20 @@ async function handleContacts(
     const email = optionalString(body, "email", 254);
     if (email) emailAddress(email);
     try {
-      await env.DB
+      const inserted = await env.DB
         .prepare(
           `INSERT INTO contacts (id, tenant_id, name, phone, email, notes)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+           SELECT ?, ?, ?, ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM contacts
+             WHERE tenant_id = ? AND phone IN (?, ?) AND deleted_at IS NULL
+           )`,
         )
-        .bind(id, tenantId, name, phone, email || null, optionalString(body, "notes", 2000))
+        .bind(id, tenantId, name, phone, email || null, optionalString(body, "notes", 2000), tenantId, phone, phone.slice(1))
         .run();
+      if (!inserted.meta.changes) {
+        throw new ApiError(409, "contact_conflict", "Este telefone já está cadastrado nesta empresa.");
+      }
     } catch (error) {
       if (isUniqueConstraint(error)) throw new ApiError(409, "contact_conflict", "Este telefone já está cadastrado nesta empresa.");
       throw error;
@@ -453,7 +465,14 @@ async function handleContacts(
       const body = await readJson(request);
       const updates: Array<[string, unknown]> = [];
       if (body.name !== undefined) updates.push(["name", requiredString(body, "name", 120)]);
-      if (body.phone !== undefined) updates.push(["phone", phoneNumber(requiredString(body, "phone", 32))]);
+      if (body.phone !== undefined) {
+        const phone = phoneNumber(requiredString(body, "phone", 32));
+        const existingPhone = await env.DB.prepare(
+          "SELECT id FROM contacts WHERE tenant_id = ? AND id <> ? AND phone IN (?, ?) AND deleted_at IS NULL",
+        ).bind(tenantId, contactId, phone, phone.slice(1)).first();
+        if (existingPhone) throw new ApiError(409, "contact_conflict", "Este telefone já está cadastrado nesta empresa.");
+        updates.push(["phone", phone]);
+      }
       if (body.email !== undefined) {
         const email = optionalString(body, "email", 254);
         updates.push(["email", email ? emailAddress(email) : null]);

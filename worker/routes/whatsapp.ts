@@ -328,20 +328,21 @@ async function receiveWhatsAppMessage(
 
   let contact = await env.DB
     .prepare(
-      `SELECT id FROM contacts
-       WHERE tenant_id = ? AND phone = ? AND deleted_at IS NULL LIMIT 1`,
+      `SELECT id, name FROM contacts
+       WHERE tenant_id = ? AND phone IN (?, ?) AND deleted_at IS NULL
+       ORDER BY phone = ? DESC LIMIT 1`,
     )
-    .bind(tenantId, phone)
-    .first<{ id: string }>();
+    .bind(tenantId, phone, waId, phone)
+    .first<{ id: string; name: string }>();
   if (!contact) {
     contact = await env.DB
       .prepare(
         `INSERT INTO contacts (id, tenant_id, name, phone, notes) VALUES (?, ?, ?, ?, '')
          ON CONFLICT (tenant_id, phone) WHERE deleted_at IS NULL DO UPDATE SET phone = excluded.phone
-         RETURNING id`,
+         RETURNING id, name`,
       )
       .bind(crypto.randomUUID(), tenantId, phone, phone)
-      .first<{ id: string }>();
+      .first<{ id: string; name: string }>();
     if (!contact) throw new ApiError(500, "whatsapp_contact_missing", "Não foi possível registrar o contato.");
   }
 
@@ -460,13 +461,14 @@ async function receiveWhatsAppMessage(
   if (!availableOptions.length) return;
   const rows = availableOptions.map(({ id, title }) => ({ id, title }));
   if (rows.length < 10) rows.push(returnMenuOption);
+  const greeting = personalizeGreeting(menu.greeting, contact.name);
   let welcome: { id: string };
   try {
     welcome = await sendWhatsAppMessage(env, menu.account, waId, {
       type: "interactive",
       interactive: {
         type: "list",
-        body: { text: menu.greeting },
+        body: { text: greeting },
         footer: { text: returnMenuHint },
         action: {
           button: "Ver opções",
@@ -487,7 +489,7 @@ async function receiveWhatsAppMessage(
     )
     .bind(
       crypto.randomUUID(), tenantId, conversationId,
-      [menu.greeting, ...rows.map(option => option.title), returnMenuHint].join("\n"),
+      [greeting, ...rows.map(option => option.title), returnMenuHint].join("\n"),
       welcome.id, JSON.stringify(availableOptions),
     ),
     ...(previousConversation ? [
@@ -498,6 +500,16 @@ async function receiveWhatsAppMessage(
       ).bind(tenantId, previousConversation.id),
     ] : []),
   ]);
+}
+
+function personalizeGreeting(greeting: string, contactName: string): string {
+  const firstName = contactName.trim().split(/\s+/u)[0];
+  if (!/\p{L}/u.test(firstName)) return greeting;
+  const remainder = greeting
+    .replace(/^olá(?=[,!.\s]|$)[,!.\s]*/iu, "")
+    .replace(/^\p{Ll}/u, (letter) => letter.toLocaleUpperCase("pt-BR"));
+  const personalized = remainder ? `Olá, ${firstName}!\n${remainder}` : `Olá, ${firstName}!`;
+  return personalized.length <= 1024 ? personalized : greeting;
 }
 
 /** Sends the click-to-chat link and closes the conversation; on failure it stays open for the team. */

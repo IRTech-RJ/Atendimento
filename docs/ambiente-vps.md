@@ -58,6 +58,10 @@ O piloto `irtech` com o número indicado por `WHATSAPP_IRTECH_MENU_PHONE_NUMBER_
 
 Para validar com o mesmo celular, marque a conversa de teste anterior como **Resolvida** em **Conversas** e envie um novo **Olá** para o número de teste. Abra **Ver opções** no WhatsApp, escolha um item e confira o registro no painel.
 
+## Cadastro de clientes
+
+Em **Clientes**, cadastre o nome e o WhatsApp ou edite um contato que já apareceu pelo número. Use o DDD para telefones brasileiros e inclua o DDI com `+` para números de outros países. O robô usa o primeiro nome cadastrado ao enviar o menu inicial. Quando o contato ainda aparece pelo número, o robô usa a saudação geral.
+
 ## Política de Privacidade do piloto IRTECH
 
 Use a página pública do Atendimento no campo **URL da Política de Privacidade** do app na Meta. A página também fica acessível pela tela de login. [Política de Privacidade](https://atendimento.irtechoficial.com.br/privacidade/)

@@ -105,7 +105,7 @@ export function phoneNumber(value: string): string {
   if (!phonePattern.test(phone)) {
     throw new ApiError(422, "invalid_phone", "Informe um telefone com código do país e DDD.");
   }
-  return phone;
+  return phone.startsWith("+") ? phone : `+${phone}`;
 }
 
 export function oneOf<T extends string>(
