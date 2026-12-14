@@ -34,6 +34,7 @@ Para devolver o número à IRTECH, remova a conexão em **a2-manipulacao → Can
 | [`f715654`](https://github.com/IRTech-RJ/Atendimento/commit/f715654) | Senhas de 8 caracteres para usuários da empresa. |
 | [`68c8563`](https://github.com/IRTech-RJ/Atendimento/commit/68c8563) | Botão Sair sempre visível, com rolagem no menu lateral. |
 | [`d261626`](https://github.com/IRTech-RJ/Atendimento/commit/d261626) | Opção do menu que encaminha o cliente para outro número de WhatsApp. |
+| [`72ab133`](https://github.com/IRTech-RJ/Atendimento/commit/72ab133) | Acompanhamento de requisições pelo WhatsApp e conector do FórmulaCerta. |
 
 ## Teste com o número de demonstração da Meta
 
@@ -67,6 +68,14 @@ Para validar com o mesmo celular, marque a conversa de teste anterior como **Res
 ## Cadastro de clientes
 
 Em **Clientes**, cadastre o nome e o WhatsApp ou edite um contato que já apareceu pelo número. Use o DDD para telefones brasileiros e inclua o DDI com `+` para números de outros países. O robô usa o primeiro nome cadastrado ao enviar o menu inicial. Quando o contato ainda aparece pelo número, o robô usa a saudação geral.
+
+## Acompanhamento de requisições
+
+Em **Canais → Menu de atendimento**, escolha **Acompanhar requisição** em **Encaminhar para** e selecione o setor que assume a conversa quando o cliente pede a equipe. Quando o cliente escolhe essa opção, o robô procura as requisições do WhatsApp dele. Se encontrar, oferece a mais recente. Caso contrário, pede o número e responde a situação e a previsão. Uma requisição só é informada quando o telefone do cadastro corresponde ao WhatsApp que está perguntando. Após duas tentativas sem encontrar a requisição, a conversa segue para a equipe.
+
+As requisições chegam pelo conector instalado no servidor da farmácia, que lê o banco do FórmulaCerta. A chave do conector é gerada em **Canais → Conector de requisições**. A instalação está descrita no [guia do conector](../connector/LEIAME.md).
+
+No espaço `a2-manipulacao`, a opção **2 - Acompanhar pedido** usa o robô e encaminha para **Acompanhamento de pedidos**. Em 14/12/2026, as requisições de teste 10234 (em produção) e 10198 (entregue) foram associadas ao celular de teste, e a 10250, a outro telefone. Antes de instalar o conector real, gere uma nova chave, porque a chave usada no teste não foi guardada.
 
 ## Política de Privacidade do piloto IRTECH
 
