@@ -9,6 +9,12 @@ Em 08/12/2026, a VPS estava executando a versão `d261626` da branch `master`. A
 - Foi validado o fluxo em que o celular responde ao número de teste, a mensagem aparece em **Conversas**, e a resposta enviada pelo painel chega ao WhatsApp. Em uma nova conversa, o menu de quatro opções chegou ao celular e o painel registrou **Opção escolhida · 2 - Infraestrutura e TI** no histórico. As quatro opções continuam no setor **Atendimento**.
 - A configuração do app na Meta foi salva com ícone, categoria e URL da Política de Privacidade. Na última consulta ao painel, a verificação da empresa constava como **Aprovado** e o envio para análise do app, como **Em análise**.
 
+### Teste da A2 Manipulação (14/12/2026)
+
+O espaço **`a2-manipulacao`** tem os setores **Orçamentos**, **Acompanhamento de pedidos** e **Atendimento** e um menu de três opções que encaminha para eles. Em 14/12/2026, a conexão **WhatsApp teste Meta** foi movida do espaço `irtech` para a A2, com o setor padrão **Atendimento**, para validar o menu com o número de demonstração. Enquanto durar o teste, o espaço `irtech` fica sem canal. O backup do banco anterior à mudança está em `/opt/atendimento-staging/backups/`. O período de teste da A2 não foi iniciado.
+
+Para devolver o número à IRTECH, remova a conexão em **a2-manipulacao → Canais** e conecte-a novamente em **irtech → Canais**, com o setor **Atendimento**.
+
 ### Próximos passos
 
 1. Consulte **Análise do app** na Meta e confira quais evidências ainda precisam ser enviadas. O teste com o celular validou o envio de mensagens pelo Atendimento e pode ser repetido para gravar a demonstração de envio. O painel também orienta a gravar separadamente a criação de um modelo de mensagem.
