@@ -6,6 +6,7 @@ import {
 } from "../components/ChannelConnectionWizard";
 import { UserSectorsEditor } from "../components/UserSectorsEditor";
 import { WhatsAppMenuSettings } from "../components/WhatsAppMenuSettings";
+import { RequisitionConnectorSettings } from "../components/RequisitionConnectorSettings";
 import { WorkspaceLayout } from "../layouts/WorkspaceLayout";
 import { AuthenticatedConversationsPage } from "./AuthenticatedConversationsPage";
 import { AuthenticatedCustomersPage } from "./AuthenticatedCustomersPage";
@@ -575,6 +576,7 @@ export function AuthenticatedWorkspace({ user, onLogout }: AuthenticatedWorkspac
               <WhatsAppMenuSettings key={tenantPath} tenantPath={tenantPath}
                 companyName={companyName ?? "nossa empresa"} departments={activeDepartments} />
             )}
+            {tenantPath && <RequisitionConnectorSettings key={`${tenantPath}-connector`} tenantPath={tenantPath} />}
             <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">
               <Settings2 className="mt-0.5 size-4 shrink-0 text-slate-400" />
               <p>As credenciais dos canais são armazenadas criptografadas. Webhooks precisam de um endereço público HTTPS.</p>

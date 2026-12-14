@@ -23,6 +23,7 @@ import {
 import type { AuthenticatedUser } from "../security";
 import { hashPassword } from "../security";
 import { handleWhatsAppAccountRoutes, sendWhatsAppText } from "./whatsapp";
+import { handleConnectorRoutes } from "../requisitions";
 
 type D1Mutation = { success: boolean; meta: { changes: number } };
 
@@ -79,6 +80,9 @@ export async function handleTenantRoutes(
   if (resource === "conversations") return handleConversations(request, env, user, tenantId, parts.slice(4));
   if (resource === "tags") return handleTags(request, env, user, tenantId, parts.slice(4));
   if (resource === "whatsapp") return handleWhatsAppAccountRoutes(request, env, user, tenantId, parts.slice(4));
+  if (resource === "integrations" && parts[4] === "connector" && parts.length === 5) {
+    return handleConnectorRoutes(request, env, user, tenantId);
+  }
   if (resource === "telegram") {
     throw new ApiError(501, "telegram_coming_soon", "A integração com Telegram estará disponível em breve.");
   }

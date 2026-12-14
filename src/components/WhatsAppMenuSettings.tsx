@@ -6,13 +6,14 @@ import type { DepartmentOption } from "./ChannelConnectionWizard";
 interface MenuOption {
   id: string;
   title: string;
-  target?: "department" | "whatsapp";
+  target?: "department" | "whatsapp" | "order_status";
   departmentId?: string;
   whatsappPhone?: string;
   whatsappMessage?: string;
 }
 
 const whatsappTarget = "__whatsapp__";
+const orderStatusTarget = "__order_status__";
 const defaultRedirectMessage = "Para continuar, fale com a nossa equipe por este WhatsApp:";
 
 interface MenuSettings {
@@ -62,9 +63,13 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
   }
 
   function changeDestination(option: MenuOption, value: string) {
-    changeOption(option.id, value === whatsappTarget
-      ? { target: "whatsapp", whatsappMessage: option.whatsappMessage || defaultRedirectMessage }
-      : { target: "department", departmentId: value });
+    if (value === whatsappTarget) {
+      changeOption(option.id, { target: "whatsapp", whatsappMessage: option.whatsappMessage || defaultRedirectMessage });
+    } else if (value === orderStatusTarget) {
+      changeOption(option.id, { target: "order_status", departmentId: option.target === "whatsapp" ? "" : option.departmentId ?? "" });
+    } else {
+      changeOption(option.id, { target: "department", departmentId: value });
+    }
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -92,7 +97,7 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
         <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800"><List className="size-5" /></span>
         <div>
           <h2 className="font-semibold text-slate-950">Menu de atendimento</h2>
-          <p className="mt-1 text-sm text-slate-500">Associe cada opção do WhatsApp ao setor que vai receber a conversa ou a outro número de WhatsApp.</p>
+          <p className="mt-1 text-sm text-slate-500">Associe cada opção do WhatsApp ao setor que vai receber a conversa, ao robô de acompanhamento de requisições ou a outro número de WhatsApp.</p>
           <p className="mt-1 text-sm text-slate-500">O cliente pode digitar 0 para voltar ao menu inicial.</p>
         </div>
       </div>
@@ -118,14 +123,17 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
               </label>
               <label className="text-sm font-medium text-slate-700">
                 Encaminhar para
-                <select required value={option.target === "whatsapp" ? whatsappTarget : option.departmentId ?? ""} className={inputClass}
+                <select required value={option.target === "whatsapp" ? whatsappTarget : option.target === "order_status" ? orderStatusTarget : option.departmentId ?? ""} className={inputClass}
                   onChange={(event) => changeDestination(option, event.target.value)}>
                   <option value="">Selecione um destino</option>
-                  {option.target !== "whatsapp" && option.departmentId && !departments.some(({ id }) => id === option.departmentId) && (
+                  {option.target !== "whatsapp" && option.target !== "order_status" && option.departmentId && !departments.some(({ id }) => id === option.departmentId) && (
                     <option value={option.departmentId} disabled>Setor indisponível</option>
                   )}
                   <optgroup label="Setores">
                     {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                  </optgroup>
+                  <optgroup label="Robô">
+                    <option value={orderStatusTarget}>Acompanhar requisição</option>
                   </optgroup>
                   <optgroup label="Fora do Atendimento">
                     <option value={whatsappTarget}>Outro número de WhatsApp</option>
@@ -136,6 +144,24 @@ export function WhatsAppMenuSettings({ tenantPath, companyName, departments }: W
                 onClick={() => changeMenu({ ...menu, options: menu.options.filter((row) => row.id !== option.id) })}>
                 <Trash2 className="size-4" />
               </button>
+              {option.target === "order_status" && (
+                <>
+                  <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                    Setor que atende quando o cliente pedir a equipe
+                    <select required value={option.departmentId ?? ""} className={inputClass}
+                      onChange={(event) => changeOption(option.id, { departmentId: event.target.value })}>
+                      <option value="">Selecione um setor</option>
+                      {option.departmentId && !departments.some(({ id }) => id === option.departmentId) && (
+                        <option value={option.departmentId} disabled>Setor indisponível</option>
+                      )}
+                      {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                    </select>
+                  </label>
+                  <p className="text-xs text-slate-500 sm:col-span-3">
+                    O robô reconhece o WhatsApp do cliente, oferece a requisição mais recente ou pede o número e responde a situação enviada pelo conector da farmácia.
+                  </p>
+                </>
+              )}
               {option.target === "whatsapp" && (
                 <>
                   <label className="text-sm font-medium text-slate-700">

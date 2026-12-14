@@ -16,18 +16,18 @@ export function json(
   return Response.json(body, { status, headers: responseHeaders });
 }
 
-export async function readJson(request: Request): Promise<JsonRecord> {
+export async function readJson(request: Request, maxBytes = MAX_JSON_BYTES): Promise<JsonRecord> {
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     throw new ApiError(415, "unsupported_media_type", "Envie o corpo como application/json.");
   }
 
   const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > MAX_JSON_BYTES) {
+  if (contentLength > maxBytes) {
     throw new ApiError(413, "payload_too_large", "O corpo da requisição excede o limite.");
   }
 
   const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_JSON_BYTES) {
+  if (new TextEncoder().encode(text).byteLength > maxBytes) {
     throw new ApiError(413, "payload_too_large", "O corpo da requisição excede o limite.");
   }
 

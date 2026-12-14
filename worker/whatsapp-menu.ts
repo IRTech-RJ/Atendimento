@@ -4,6 +4,8 @@ import { json, optionalBoolean, optionalString, readJson, requiredId, requiredSt
 // Options saved before `target` existed route to a department.
 export type WhatsAppMenuOption =
   | { id: string; title: string; target?: "department"; departmentId: string }
+  // The robot answers the requisition status; the department receives the conversation if the customer needs the team.
+  | { id: string; title: string; target: "order_status"; departmentId: string }
   | { id: string; title: string; target: "whatsapp"; whatsappPhone: string; whatsappMessage: string };
 
 export const defaultRedirectMessage = "Para continuar, fale com a nossa equipe por este WhatsApp:";
@@ -93,7 +95,8 @@ export async function handleWhatsAppMenu(
         whatsappMessage: optionalString(option, "whatsappMessage", 512) || defaultRedirectMessage,
       };
     }
-    return { id, title, target: "department", departmentId: requiredId(option.departmentId, "setor") };
+    const target = option.target === "order_status" ? "order_status" : "department";
+    return { id, title, target, departmentId: requiredId(option.departmentId, "setor") };
   });
   if (new Set(options.map(({ title }) => title.toLocaleLowerCase("pt-BR"))).size !== options.length) {
     throw new ApiError(422, "duplicate_menu_title", "Use um título diferente para cada opção.");

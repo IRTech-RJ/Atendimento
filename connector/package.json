@@ -1,0 +1,19 @@
+{
+  "name": "atendimento-conector-requisicoes",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Envia a situação das requisições do FórmulaCerta para o IRTECH Atendimento.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "descobrir": "node conector.mjs descobrir",
+    "testar": "node conector.mjs testar",
+    "sincronizar": "node conector.mjs sincronizar"
+  },
+  "dependencies": {
+    "node-firebird": "^2.27.1"
+  },
+  "optionalDependencies": {
+    "mssql": "^12.8.4"
+  }
+}

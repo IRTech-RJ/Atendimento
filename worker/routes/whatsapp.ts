@@ -16,6 +16,13 @@ import {
   loadWhatsAppMenu,
   type WhatsAppMenuOption,
 } from "../whatsapp-menu";
+import {
+  handleOrderButton,
+  handleOrderText,
+  isOrderButton,
+  startOrderTracking,
+  type OrderBotContext,
+} from "../order-tracking";
 
 type WhatsAppAccount = {
   phone_number_id: string;
@@ -319,8 +326,13 @@ async function receiveWhatsAppMessage(
   const waId = typeof message.from === "string" ? message.from.replace(/\D/g, "") : "";
   if (!waId) return;
   const phone = `+${waId}`;
-  const interactive = message.interactive as { type?: string; list_reply?: { id?: string; title?: string } } | undefined;
+  const interactive = message.interactive as {
+    type?: string;
+    list_reply?: { id?: string; title?: string };
+    button_reply?: { id?: string; title?: string };
+  } | undefined;
   const listReply = interactive?.type === "list_reply" ? interactive.list_reply : undefined;
+  const buttonReply = interactive?.type === "button_reply" ? interactive.button_reply : undefined;
   const contextId = (message.context as { id?: unknown } | undefined)?.id;
   const timestampSeconds = typeof message.timestamp === "string" ? Number(message.timestamp) : NaN;
   const timestampDate = Number.isFinite(timestampSeconds) ? new Date(timestampSeconds * 1000) : new Date();
@@ -372,6 +384,8 @@ async function receiveWhatsAppMessage(
     text = `Opção escolhida · ${menuOption.title}`;
   } else if (typeof listReply?.title === "string") {
     text = listReply.title;
+  } else if (typeof buttonReply?.title === "string") {
+    text = buttonReply.title;
   }
 
   const activeConversation = `SELECT id FROM conversations
@@ -446,9 +460,41 @@ async function receiveWhatsAppMessage(
     ] : []),
   ]);
 
-  if (menuOption && sentMenu && !isDepartmentOption(menuOption) && redirectClaim?.meta.changes) {
+  if (menuOption && sentMenu && menuOption.target === "whatsapp" && redirectClaim?.meta.changes) {
     await redirectToWhatsApp(env, account, tenantId, sentMenu.conversation_id, waId, menuOption, Boolean(menu));
     return;
+  }
+  if (received.meta.changes && withinReplyWindow && !returnToMenu) {
+    const startTracking = menuOption?.target === "order_status" && sentMenu && redirectClaim?.meta.changes;
+    const orderButton = isOrderButton(buttonReply?.id) ? buttonReply.id : undefined;
+    const conversation = startTracking || orderButton || typeof textRecord?.body === "string"
+      ? await env.DB.prepare(
+        `SELECT cv.id, cv.bot_step FROM messages m
+         JOIN conversations cv ON cv.tenant_id = m.tenant_id AND cv.id = m.conversation_id
+         WHERE m.tenant_id = ? AND m.id = ?`,
+      ).bind(tenantId, inboundId).first<{ id: string; bot_step: string | null }>()
+      : null;
+    if (conversation) {
+      const bot: OrderBotContext = {
+        db: env.DB,
+        tenantId,
+        conversationId: conversation.id,
+        phone: waId,
+        send: (payload, body) => sendBotMessage(env, account, tenantId, conversation.id, waId, payload, body),
+      };
+      if (startTracking) {
+        await startOrderTracking(bot);
+        return;
+      }
+      if (orderButton) {
+        await handleOrderButton(bot, orderButton);
+        return;
+      }
+      if (conversation.bot_step && typeof textRecord?.body === "string" && !opened.meta.changes &&
+        await handleOrderText(bot, conversation.bot_step, textRecord.body)) {
+        return;
+      }
+    }
   }
   if (!menu || !opened.meta.changes || !received.meta.changes || !withinReplyWindow || (interactive && !returnToMenu)) {
     return;
@@ -500,6 +546,31 @@ async function receiveWhatsAppMessage(
       ).bind(tenantId, previousConversation.id),
     ] : []),
   ]);
+}
+
+/** Mensagem automática do robô: enviada pela Meta e registrada no histórico para a equipe ver. */
+async function sendBotMessage(
+  env: WorkerEnv,
+  account: WhatsAppAccount,
+  tenantId: string,
+  conversationId: string,
+  recipient: string,
+  message: Record<string, unknown>,
+  body: string,
+): Promise<boolean> {
+  let sent: { id: string };
+  try {
+    sent = await sendWhatsAppMessage(env, account, recipient, message);
+  } catch {
+    console.warn("Não foi possível enviar a resposta automática do WhatsApp.");
+    return false;
+  }
+  await env.DB.prepare(
+    `INSERT INTO messages
+     (id, tenant_id, conversation_id, direction, body, provider, provider_external_id, provider_status)
+     VALUES (?, ?, ?, 'outbound', ?, 'whatsapp', ?, 'accepted')`,
+  ).bind(crypto.randomUUID(), tenantId, conversationId, body, sent.id).run();
+  return true;
 }
 
 function personalizeGreeting(greeting: string, contactName: string): string {

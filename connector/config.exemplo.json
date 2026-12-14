@@ -1,0 +1,31 @@
+{
+  "_ajuda": "Copie para config.json. Rode 'node conector.mjs descobrir' para achar as tabelas e ajuste 'consulta'. Veja LEIAME.md.",
+  "atendimento": {
+    "url": "https://atendimento.irtechoficial.com.br",
+    "chave": "atc_COLE_AQUI_A_CHAVE_GERADA_EM_CANAIS"
+  },
+  "banco": {
+    "tipo": "firebird",
+    "host": "127.0.0.1",
+    "porta": 3050,
+    "arquivo": "C:\\FCERTA\\DB\\BANCO.FDB",
+    "usuario": "SYSDBA",
+    "senha": "SENHA_DO_BANCO",
+    "charset": "WIN1252"
+  },
+  "diasHistorico": 90,
+  "_ajudaConsulta": "A consulta deve devolver as colunas NUMERO, DATA, SITUACAO, CLIENTE, TELEFONE ou WHATSAPP e, se houver, PREVISAO, DETALHE e ATUALIZADO. Use :desde para limitar pelos últimos 'diasHistorico' dias. Os nomes abaixo são exemplos e precisam ser trocados pelos do FórmulaCerta.",
+  "consulta": "SELECT r.NRREQ AS NUMERO, r.DTENTR AS DATA, r.STATUS AS SITUACAO, r.DTPREV AS PREVISAO, c.NOME AS CLIENTE, c.CELULAR AS WHATSAPP, c.FONE AS TELEFONE FROM REQUISICAO r JOIN CLIENTE c ON c.CODCLI = r.CODCLI WHERE r.DTENTR >= :desde",
+  "_ajudaSituacoes": "Associe cada valor de SITUACAO do sistema a: recebida, orcamento, aguardando_pagamento, em_producao, pronta, saiu_entrega, entregue ou cancelada. 'node conector.mjs testar' mostra os valores encontrados.",
+  "situacoes": {
+    "1": "recebida",
+    "2": "orcamento",
+    "3": "aguardando_pagamento",
+    "4": "em_producao",
+    "5": "pronta",
+    "6": "saiu_entrega",
+    "7": "entregue",
+    "9": "cancelada"
+  },
+  "situacaoPadrao": "recebida"
+}

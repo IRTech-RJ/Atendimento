@@ -6,6 +6,7 @@ import { handleAuthRoutes } from "./routes/auth";
 import { handleCompanyRoutes } from "./routes/companies";
 import { handleTenantRoutes } from "./routes/tenant";
 import { handleWhatsAppWebhook } from "./routes/whatsapp";
+import { handleRequisitionSync } from "./requisitions";
 import { currentUser, requireAuthenticated } from "./security";
 
 export default {
@@ -23,6 +24,9 @@ export default {
 
       const whatsappWebhook = await handleWhatsAppWebhook(request, env);
       if (whatsappWebhook) return whatsappWebhook;
+
+      const requisitionSync = await handleRequisitionSync(request, env);
+      if (requisitionSync) return requisitionSync;
 
       if (!url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });
 
