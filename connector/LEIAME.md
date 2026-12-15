@@ -6,9 +6,9 @@ O conector roda no servidor da farmácia. Ele lê as requisições no banco do F
 
 1. Instale o Node.js 20 ou superior no servidor da farmácia. Copie esta pasta para `C:\IRTECH\conector` e, dentro dela, execute `npm install --omit=dev`.
 2. No Atendimento, entre como administrador da empresa. Em **Canais → Conector de requisições**, clique em **Gerar chave do conector** e copie a chave.
-3. Copie `config.exemplo.json` para `config.json`. Preencha a chave, o arquivo do banco (`.FDB`), o usuário e a senha do Firebird. Se o banco for SQL Server, use `"tipo": "sqlserver"` com `host`, `instancia`, `nomeBanco`, `usuario` e `senha`.
+3. Copie `config.exemplo.json` para `config.json`. Preencha a chave, o arquivo do banco (no FórmulaCerta, `C:\FCERTA\DB\ALTERDB.IB`), o usuário e a senha do Firebird. Se o banco for SQL Server, use `"tipo": "sqlserver"` com `host`, `instancia`, `nomeBanco`, `usuario` e `senha`.
 4. Execute `node conector.mjs descobrir` para listar as tabelas com colunas de telefone, requisição e situação. Para ver todas as colunas de uma tabela, execute `node conector.mjs descobrir NOME_DA_TABELA`.
-5. Ajuste `consulta` no `config.json` com as tabelas encontradas. A consulta deve devolver as colunas `NUMERO`, `DATA`, `SITUACAO` e `CLIENTE`, além de `WHATSAPP` ou `TELEFONE`. As colunas `PREVISAO`, `DETALHE` e `ATUALIZADO` são opcionais. Use `:desde` para limitar o período aos últimos `diasHistorico` dias.
+5. Ajuste `consulta` no `config.json` com as tabelas encontradas. A consulta deve devolver as colunas `NUMERO`, `DATA` e `SITUACAO`, além de `WHATSAPP` ou `TELEFONE`. As colunas `PREVISAO`, `DETALHE`, `ATUALIZADO` e `CLIENTE` são opcionais. O robô não usa o nome do cliente. Use `:desde` para limitar o período aos últimos `diasHistorico` dias.
 6. Execute `node conector.mjs testar`. O comando mostra as primeiras requisições e cada valor de situação encontrado no banco. Associe esses valores em `situacoes` a um destes códigos: `recebida`, `orcamento`, `aguardando_pagamento`, `em_producao`, `pronta`, `saiu_entrega`, `entregue` ou `cancelada`.
 7. Execute `node conector.mjs sincronizar` e confira o contador em **Canais → Conector de requisições**.
 8. Para agendar a sincronização a cada 5 minutos, execute `powershell -ExecutionPolicy Bypass -File .\instalar-tarefa.ps1` como administrador.
