@@ -48,6 +48,8 @@ async function connect(banco) {
       encoding: banco.charset ?? "WIN1252",
       lowercase_keys: false,
       blobAsText: true,
+      // Firebird 2.5 (comum no FórmulaCerta) só aceita a autenticação antiga.
+      authPlugins: banco.authPlugins ?? ["Srp256", "Srp", "Legacy_Auth"],
       ...(banco.wireCrypt === undefined ? {} : { wireCrypt: banco.wireCrypt }),
     });
     return {
@@ -232,7 +234,8 @@ async function synchronize(config) {
   const valid = [];
   let skipped = 0;
   for (const item of items) {
-    if (invalidReason(item)) {
+    // Sem telefone o robô não consegue confirmar o dono da requisição; não há por que enviá-la.
+    if (invalidReason(item) || !item.phone.replace(/\D/g, "")) {
       skipped += 1;
       continue;
     }

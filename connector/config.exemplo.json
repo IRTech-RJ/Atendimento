@@ -1,5 +1,5 @@
 {
-  "_ajuda": "Copie para config.json. Rode 'node conector.mjs descobrir' para achar as tabelas e ajuste 'consulta'. Veja LEIAME.md.",
+  "_ajuda": "Copie para config.json e preencha a chave e a senha do banco. A consulta e as situações abaixo foram validadas no FórmulaCerta da A2 Manipulação. Em outra farmácia, confira com 'node conector.mjs testar': SITUACAO é a POSICAO da etapa do PCP (tabela FC12540), que muda de uma instalação para outra. Veja LEIAME.md.",
   "atendimento": {
     "url": "https://atendimento.irtechoficial.com.br",
     "chave": "atc_COLE_AQUI_A_CHAVE_GERADA_EM_CANAIS"
@@ -8,24 +8,23 @@
     "tipo": "firebird",
     "host": "127.0.0.1",
     "porta": 3050,
-    "arquivo": "C:\\FCERTA\\DB\\BANCO.FDB",
+    "arquivo": "C:\\FCERTA\\DB\\ALTERDB.IB",
     "usuario": "SYSDBA",
     "senha": "SENHA_DO_BANCO",
     "charset": "WIN1252"
   },
-  "diasHistorico": 90,
-  "_ajudaConsulta": "A consulta deve devolver as colunas NUMERO, DATA, SITUACAO, CLIENTE, TELEFONE ou WHATSAPP e, se houver, PREVISAO, DETALHE e ATUALIZADO. Use :desde para limitar pelos últimos 'diasHistorico' dias. Os nomes abaixo são exemplos e precisam ser trocados pelos do FórmulaCerta.",
-  "consulta": "SELECT r.NRREQ AS NUMERO, r.DTENTR AS DATA, r.STATUS AS SITUACAO, r.DTPREV AS PREVISAO, c.NOME AS CLIENTE, c.CELULAR AS WHATSAPP, c.FONE AS TELEFONE FROM REQUISICAO r JOIN CLIENTE c ON c.CODCLI = r.CODCLI WHERE r.DTENTR >= :desde",
-  "_ajudaSituacoes": "Associe cada valor de SITUACAO do sistema a: recebida, orcamento, aguardando_pagamento, em_producao, pronta, saiu_entrega, entregue ou cancelada. 'node conector.mjs testar' mostra os valores encontrados.",
+  "diasHistorico": 60,
+  "_ajudaConsulta": "Consulta do FórmulaCerta (Firebird 2.5) validada na A2 Manipulação: requisições da FC12100 (filial 1), etapa atual do PCP na FC12500/FC12540 (a menos avançada entre as séries), WhatsApp das mensagens do pedido (FC0M200) e telefone do cadastro (FC07200). O nome do cliente não é enviado.",
+  "consulta": "SELECT r.NRRQU AS NUMERO, r.DTENTR AS DATA, r.DTRET AS PREVISAO, COALESCE(r.POS, 0) AS SITUACAO, CASE COALESCE(r.POS, 0) WHEN 3 THEN 'Em análise farmacêutica.' WHEN 4 THEN 'Em manipulação no laboratório.' WHEN 5 THEN 'Em conferência final de qualidade.' ELSE '' END AS DETALHE, (SELECT FIRST 1 m.NUMEROWHATSAPP FROM FC0M200 m WHERE m.IDPEDIDO = r.IDP AND m.NUMEROWHATSAPP IS NOT NULL) AS WHATSAPP, (SELECT FIRST 1 TRIM(COALESCE(t.NRDDD, '')) || TRIM(t.NRTEL) FROM FC07200 t WHERE t.CDCLI = r.CDCLI AND COALESCE(TRIM(t.NRTEL), '') <> '' ORDER BY IIF(TRIM(t.NRTEL) STARTING WITH '9', 0, 1)) AS TELEFONE FROM ( SELECT s.CDFIL, s.NRRQU, MIN(s.DTENTR) DTENTR, MAX(s.DTRET) DTRET, MAX(s.CDCLI) CDCLI, MAX(s.IDPEDIDOOMNICHANNEL) IDP, MIN(s.POS) POS FROM ( SELECT q.CDFIL, q.NRRQU, q.DTENTR, q.DTRET, q.CDCLI, q.IDPEDIDOOMNICHANNEL, (SELECT MAX(e.POSICAO) FROM FC12500 p JOIN FC12540 e ON e.CDETAPA = p.CDETAPA WHERE p.CDFIL = q.CDFIL AND p.NRRQU = q.NRRQU AND p.SERIER = q.SERIER AND p.DATA + COALESCE(p.HORA, CAST('00:00:00' AS TIME)) = (SELECT MAX(x.DATA + COALESCE(x.HORA, CAST('00:00:00' AS TIME))) FROM FC12500 x WHERE x.CDFIL = q.CDFIL AND x.NRRQU = q.NRRQU AND x.SERIER = q.SERIER)) POS FROM FC12100 q WHERE q.CDFIL = 1 AND q.DTENTR >= :desde ) s GROUP BY s.CDFIL, s.NRRQU ) r",
+  "_ajudaSituacoes": "A2: SITUACAO é a POSICAO da etapa do PCP (FC12540): 1 INCLUSAO, 3 CORREÇÃO, 4 LABORATORIO, 5 LIBERACAO, 6 GAVETA, 7 RETIRADA. 0 = sem registro no PCP.",
   "situacoes": {
+    "0": "recebida",
     "1": "recebida",
-    "2": "orcamento",
-    "3": "aguardando_pagamento",
+    "3": "em_producao",
     "4": "em_producao",
-    "5": "pronta",
-    "6": "saiu_entrega",
-    "7": "entregue",
-    "9": "cancelada"
+    "5": "em_producao",
+    "6": "pronta",
+    "7": "entregue"
   },
   "situacaoPadrao": "recebida"
 }

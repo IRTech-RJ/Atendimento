@@ -75,7 +75,7 @@ Em **Canais → Menu de atendimento**, escolha **Acompanhar requisição** em **
 
 As requisições chegam pelo conector instalado no servidor da farmácia, que lê o banco do FórmulaCerta. A chave do conector é gerada em **Canais → Conector de requisições**. A instalação está descrita no [guia do conector](../connector/LEIAME.md).
 
-No espaço `a2-manipulacao`, a opção **2 - Acompanhar pedido** usa o robô e encaminha para **Acompanhamento de pedidos**. Em 14/12/2026, as requisições de teste 10234 (em produção) e 10198 (entregue) foram associadas ao celular de teste, e a 10250, a outro telefone. Antes de instalar o conector real, gere uma nova chave, porque a chave usada no teste não foi guardada.
+No espaço `a2-manipulacao`, a opção **2 - Acompanhar pedido** usa o robô e encaminha para **Acompanhamento de pedidos**. Em 14/12/2026, as requisições de teste 10234 (em produção) e 10198 (entregue) foram associadas ao celular de teste, e a 10250, a outro telefone. Em 15/12/2026, a primeira sincronização real foi feita a partir do PC da IRTECH, pela Tailscale. O PC alcança o servidor da A2 em `192.168.0.2:3050`, onde o FórmulaCerta usa Firebird 2.5.4 com o banco `C:\FCERTA\DB\ALTERDB.IB`. Foram recebidas 2.310 requisições com telefone, dos últimos 60 dias. A chave ativa termina em `dJdc` e está no `connector/config.json` desse PC, fora do Git. Para a operação contínua, instale o conector em um computador da A2 que fique sempre ligado, como o próprio servidor, e agende a execução a cada 5 minutos.
 
 ## Política de Privacidade do piloto IRTECH
 
